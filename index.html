@@ -707,7 +707,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 }
 @media (prefers-reduced-motion:reduce){body::before{animation:none}}
 </style>
-</head>
+<style>#cloud-sync-status,#cloud-sync-status b,#cloud-sync-status small{color:#fff!important;opacity:1!important}</style></head>
 <body>
 <!-- LOGIN / REGISTRASI SEKOLAH BERBASIS FIREBASE -->
 <div id="login-screen">
@@ -755,7 +755,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         </div>
     </div>
     <div id="cloud-sync-status" data-state="ready" role="status" aria-live="polite" style="display:none">
-      <span class="cloud-dot"></span><div><b id="cloud-sync-title">Memeriksa koneksi...</b><small id="cloud-sync-detail">Data tersimpan di akun sekolah.</small></div>
+      <span class="cloud-dot"></span><div><b id="cloud-sync-title">Memeriksa koneksi...</b><small id="cloud-sync-detail">Data tersimpan di akun sekolah.</small></div><button type="button" id="cloud-save-btn" onclick="simpanCloud()" style="display:none;border:0;border-radius:8px;padding:8px 16px;margin-left:10px;background:#f4ad15;color:#111c3d;font-weight:800;cursor:pointer">💾 Simpan</button>
     </div>
     <div class="topbar-right">
         <div class="admin-badge"><span class="admin-avatar">👤</span><div><b>Admin</b><small>Pengelola Dokumen</small></div></div>
@@ -2116,9 +2116,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         if (lastSchool && lastSchool !== npsn) {
           // Jangan biarkan data lokal sekolah sebelumnya ikut terbaca oleh akun baru.
           // Penulisan cloud yang sudah dijadwalkan tetap terikat ke NPSN asalnya.
-          cloudWriteTimers.forEach(timer=>clearTimeout(timer));
-          cloudWriteTimers.clear();
-          cloudPendingKeys.clear();
+          if(cloudDirty.size && !confirm('Ada perubahan sekolah NPSN '+lastSchool+' yang belum disimpan dan akan hilang. Lanjutkan?')) {
+            await firebaseAuth.signOut();
+            throw new Error('Login dibatalkan. Masuk dengan NPSN '+lastSchool+' lalu klik Simpan.');
+          }
+          cloudDirty.clear(); writeDirty();
           cloudSyncErrors=0;
           legacyKeys.forEach(k=>localStorage.removeItem(k));
         } else if (!lastSchool && legacyKeys.length) {
@@ -2168,8 +2170,6 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     // Security Rules wajib dipasang agar setiap sekolah hanya dapat membaca/menulis datanya sendiri.
     const CLOUD_EXCLUDED_KEYS = /^(?:__bosp_last_school_npsn|__bosp_.*)$/;
     let cloudSyncReady=false;
-    const cloudWriteTimers = new Map();
-    const cloudPendingKeys = new Set();
     let cloudSyncErrors = 0;
 
     function setCloudStatus(state,title,detail) {
@@ -2180,12 +2180,40 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       box.dataset.state=state; t.textContent=title; d.textContent=detail || '';
       box.style.display=currentSchoolUser ? 'flex' : 'none';
     }
-    function refreshCloudStatus() {
-      if(!currentSchoolUser) return;
-      if(!navigator.onLine) setCloudStatus('offline','Offline — perubahan disimpan sementara','Saat internet kembali, Realtime Database akan melanjutkan sinkronisasi otomatis.');
-      else if(cloudSyncErrors) setCloudStatus('error','Sinkronisasi perlu diperiksa',cloudSyncErrors+' perubahan belum terkonfirmasi. Periksa koneksi dan Realtime Database Rules.');
-      else if(cloudPendingKeys.size) setCloudStatus('loading','Menyinkronkan data...','Menunggu '+cloudPendingKeys.size+' perubahan tersimpan ke Firebase.');
-      else setCloudStatus('ready','Online — data tersinkron','Akun sekolah NPSN '+currentSchoolUser.npsn+' • data tersimpan di Realtime Database.');
+    // Perubahan disimpan di perangkat dulu; dikirim ke server saat tombol Simpan diklik.
+    const DIRTY_KEY='__bosp_dirty';
+    let cloudSaving=false, cloudHideTimer=null;
+    let cloudDirty=new Set((()=>{try{return JSON.parse(localStorage.getItem(DIRTY_KEY))||[];}catch(e){return [];}})());
+    function writeDirty(){ originalLocalSetItem.call(localStorage,DIRTY_KEY,JSON.stringify([...cloudDirty])); }
+    function showCloudButton(show){ const b=document.getElementById('cloud-save-btn'); if(b) b.style.display=show?'':'none'; }
+    function refreshCloudStatus(justSaved) {
+      if(!currentSchoolUser || cloudSaving) return;
+      clearTimeout(cloudHideTimer);
+      const n=cloudDirty.size;
+      showCloudButton(n>0 && navigator.onLine);
+      if(!navigator.onLine) setCloudStatus('offline','Offline',n?'Perubahan aman di perangkat ini. Klik Simpan setelah internet kembali.':'Belum ada perubahan.');
+      else if(cloudSyncErrors) setCloudStatus('error','Gagal menyimpan','Periksa koneksi, lalu klik Simpan lagi.');
+      else if(n) setCloudStatus('offline','Belum disimpan','Klik Simpan jika sudah selesai.');
+      else if(justSaved) { setCloudStatus('ready','Tersimpan','Data sudah masuk ke akun sekolah.'); cloudHideTimer=setTimeout(()=>refreshCloudStatus(),3000); }
+      else document.getElementById('cloud-sync-status').style.display='none';
+    }
+    async function simpanCloud() {
+      if(!currentSchoolUser || !cloudSyncReady || cloudSaving) return false;
+      if(!navigator.onLine) { refreshCloudStatus(); return false; }
+      cloudSaving=true; cloudSyncErrors=0; clearTimeout(cloudHideTimer); showCloudButton(false);
+      setCloudStatus('loading','Menyimpan...','Mohon tunggu.');
+      const npsn=currentSchoolUser.npsn;
+      for(const key of [...cloudDirty]) {
+        const raw=localStorage.getItem(key);
+        try {
+          const ref=firebaseDb.ref('schoolData/'+npsn+'/appData/'+key);
+          let value=raw; if(raw!==null) { try { value=JSON.parse(raw); } catch(e) {} }
+          await Promise.race([raw===null?ref.remove():ref.set(value), new Promise((ok,gagal)=>setTimeout(()=>gagal(new Error('waktu habis')),20000))]);
+          if(localStorage.getItem(key)===raw) cloudDirty.delete(key);
+        } catch(e) { console.error('Gagal menyimpan:',key,e); cloudSyncErrors++; }
+      }
+      writeDirty(); cloudSaving=false; refreshCloudStatus(true);
+      return !cloudSyncErrors;
     }
 
     async function loadSchoolCloudData() {
@@ -2203,6 +2231,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         const key=child.key; const value=child.val();
         if(!key) return;
         remoteKeys.add(key);
+        if(cloudDirty.has(key)) return; // jangan timpa perubahan yang belum disimpan
         try { localStorage.setItem(key, typeof value==='string' ? value : JSON.stringify(value)); }
         catch(e) { console.warn('Tidak dapat memuat data lokal:',key,e); }
       });
@@ -2210,7 +2239,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       let count=0;
       for(let i=0;i<localStorage.length;i++) {
         const key=localStorage.key(i);
-        if(!key || CLOUD_EXCLUDED_KEYS.test(key) || remoteKeys.has(key) || !/^si_/.test(key)) continue;
+        if(!key || CLOUD_EXCLUDED_KEYS.test(key) || remoteKeys.has(key) || cloudDirty.has(key) || !/^si_/.test(key)) continue;
         const raw=localStorage.getItem(key);
         if(raw===null) continue;
         try {
@@ -2227,56 +2256,40 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       refreshCloudStatus();
     }
 
-    function scheduleCloudSave(key,value,remove=false) {
+    function tandaiBerubah(key) {
       if(!currentSchoolUser || !cloudSyncReady || !key || CLOUD_EXCLUDED_KEYS.test(key) || !/^si_/.test(key)) return;
-      if(cloudWriteTimers.has(key)) clearTimeout(cloudWriteTimers.get(key));
-      cloudPendingKeys.add(key); refreshCloudStatus();
-      const schoolNpsn=currentSchoolUser.npsn;
-      const timer=setTimeout(async()=>{
-        cloudWriteTimers.delete(key);
-        try {
-          const ref=firebaseDb.ref('schoolData/'+schoolNpsn+'/appData/'+key);
-          if(remove) await ref.remove();
-          else {
-            let parsed; try { parsed=JSON.parse(value); } catch(e) { parsed=value; }
-            await ref.set(parsed);
-          }
-          cloudPendingKeys.delete(key); cloudSyncErrors=0;
-        } catch(e) {
-          console.error('Gagal sinkronisasi Realtime Database:',key,e);
-          cloudSyncErrors++; cloudPendingKeys.delete(key);
-          if(e && (e.code==='PERMISSION_DENIED' || e.code==='permission-denied' || e.code==='INVALID_ARGUMENT')) {
-            setCloudStatus('error','Gagal menyimpan ke Firebase',key+': '+(e.message||e.code)+'. Data lokal masih ada di browser ini.');
-          }
-        }
-        refreshCloudStatus();
-      },450);
-      cloudWriteTimers.set(key,timer);
+      cloudDirty.add(key); cloudSyncErrors=0; writeDirty(); refreshCloudStatus();
+    }
+    // Bandingkan isi data, bukan teksnya, agar penyimpanan ulang tanpa perubahan tidak dihitung.
+    function isiData(raw) {
+      if(raw===null) return '';
+      const rapi=v=>{
+        if(v===null || v==='') return v===''?'':undefined;
+        if(typeof v!=='object') return v;
+        const o={}; Object.keys(v).sort().forEach(k=>{ if(k==='savedAt') return; const x=rapi(v[k]); if(x!==undefined) o[k]=x; });
+        return Object.keys(o).length?o:undefined;
+      };
+      let v=raw; try { v=JSON.parse(raw); if(typeof v==='string') v=JSON.parse(v); } catch(e) {}
+      return JSON.stringify(rapi(v))||'';
     }
 
     // Pantau perubahan dari fungsi lama yang masih menyimpan data melalui localStorage.
     const originalLocalSetItem=Storage.prototype.setItem;
     Storage.prototype.setItem=function(key,value){
+      const lama=this===window.localStorage?this.getItem(key):null;
       originalLocalSetItem.call(this,key,value);
-      if(this===window.localStorage) scheduleCloudSave(String(key),String(value),false);
+      if(this===window.localStorage && isiData(lama)!==isiData(String(value))) tandaiBerubah(String(key));
     };
     const originalLocalRemoveItem=Storage.prototype.removeItem;
     Storage.prototype.removeItem=function(key){
+      const ada=this===window.localStorage && this.getItem(key)!==null;
       originalLocalRemoveItem.call(this,key);
-      if(this===window.localStorage) scheduleCloudSave(String(key),'',true);
+      if(ada) tandaiBerubah(String(key));
     };
-    window.addEventListener('online',function(){
-      if(currentSchoolUser) {
-        setCloudStatus('loading','Internet kembali','Realtime Database sedang melanjutkan sinkronisasi data.');
-        cloudSyncErrors=0;
-        if(cloudSyncReady) for(let i=0;i<localStorage.length;i++) {
-          const k=localStorage.key(i);
-          if(k && /^si_/.test(k) && !CLOUD_EXCLUDED_KEYS.test(k)) scheduleCloudSave(k,localStorage.getItem(k),false);
-        }
-        refreshCloudStatus();
-      }
-    });
-    window.addEventListener('offline',function(){ if(currentSchoolUser) refreshCloudStatus(); });
+    window.addEventListener('online',function(){ cloudSyncErrors=0; refreshCloudStatus(); });
+    window.addEventListener('offline',function(){ refreshCloudStatus(); });
+    window.addEventListener('beforeunload',function(e){ if(currentSchoolUser && cloudDirty.size) { e.preventDefault(); e.returnValue=''; } });
+    document.addEventListener('keydown',function(e){ if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s' && currentSchoolUser) { e.preventDefault(); simpanCloud(); } });
 
     // ========== FUNGSI LOGIN ==========
     function checkPassword() { return loginSekolah(); }
@@ -2421,7 +2434,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 
     function saveToLocal() {
         autoSave();
-        showStatus('✅ Data disimpan dan sinkronisasi Firebase diperbarui.', false);
+        simpanCloud();
     }
 
     function loadFormData() {
@@ -2761,6 +2774,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         updatePeriodIndicator();
         showStatus('💾 Belanja periode ' + period + ' tersimpan. Kolom paste dikosongkan.', false);
         updateSurat();
+        simpanCloud();
     }
 
     // Ceklis semua item tanpa menghapus rincian belanja.
@@ -3726,15 +3740,16 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         if (btn) btn.classList.add('active');
     }
     async function logoutApp() {
-        if (!confirm('Keluar dari akun sekolah ini? Data sudah/akan disinkronkan ke Firebase saat koneksi tersedia.')) return;
+        if (!confirm('Keluar dari akun sekolah ini?')) return;
         try {
           // Pastikan data formulir terbaru masuk antrean penyimpanan lokal/Firebase.
           if (typeof autoSave==='function') autoSave();
           if (typeof saveBelanjaLocal==='function') saveBelanjaLocal();
           if (typeof saveRekening==='function') saveRekening();
           if (typeof saveKuasaData==='function') saveKuasaData();
-          // Beri waktu debounce singkat sebelum sign-out; sinkronisasi Realtime Database selesai atau antrean lokal tetap tersedia.
-          await new Promise(resolve=>setTimeout(resolve,550));
+          if (cloudDirty.size && confirm('Ada perubahan belum disimpan. OK = simpan dulu. Batal = keluar tanpa menyimpan (tetap ada di perangkat ini).')) {
+            if (!(await simpanCloud())) { showStatus('Belum berhasil disimpan, jadi belum keluar.', true); return; }
+          }
           if(firebaseAuth) await firebaseAuth.signOut();
         } catch(e) { console.warn('Sign out:',e); }
         cloudSyncReady=false;
