@@ -3893,6 +3893,14 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .trx-miss{font-size:12px;color:#8a5a00;margin:6px 0 10px;line-height:1.6}.trx.ok .trx-miss{color:#12805c}
 .trx-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.trx .trx-act select{width:auto;padding:8px;font-size:12px}
 #trx-banner{max-width:1100px;margin:0 auto 14px;background:#fff6dc;border:1px solid #f4ad15;color:#4d3500;border-radius:12px;padding:10px 14px;font-size:13px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.bl-st{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:11px;color:#51657c}
+.belanja-row .bl-st .tb{width:auto!important;padding:4px 10px;font-size:11px;justify-self:start}
+.st{border-radius:20px;padding:3px 10px;font-weight:800;font-size:11px;white-space:nowrap}
+.st-belum{background:#e8edf4;color:#42546b}.st-proses{background:#fff0c7;color:#7a4f00}.st-lengkap{background:#d9f3e6;color:#0b6b48}
+#bl-sum{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.pick{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;background:#fff;cursor:pointer;font-size:13px}
+.pick input{width:18px;height:18px;flex:none}.pick>span:not(.st){flex:1;min-width:0}.pick small{display:block;color:var(--mute)}
+#trx-form{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;background:#f6f8fc}#trx-form p{margin:0 0 10px;font-size:13px;font-weight:700}
 .nav2 .badge{margin-left:auto;background:var(--kunyit);color:#111c3d;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:800}
 }
 @media print{#trx-banner{display:none!important}}
@@ -3920,6 +3928,70 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   const tglIndo=iso=>{const[y,m,h]=iso.split('-').map(Number);return h+' '+BLN[m-1]+' '+y;};
   const copy=o=>JSON.parse(JSON.stringify(o));
   let applying=false, tab='belum', bulan='';
+  const pilih=new Set();
+  const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const sama=(a,b)=>String(a.nama).trim().toLowerCase()===String(b.nama).trim().toLowerCase()&&+a.jumlah===+b.jumlah;
+  const urut=p=>{const[b,y]=p.split(' ');return +y*12+BLN.indexOf(b);};
+  const STATUS={belum:'Belum transaksi',proses:'Proses',lengkap:'Sudah lengkap'};
+  const badge=k=>'<span class="st st-'+k+'">'+STATUS[k]+'</span>';
+  const status=t=>!t?'belum':lengkap(t)?'lengkap':'proses';
+
+  // ---- hubungkan transaksi dengan item rincian belanja ----
+  let master={}, pemilik=new Map(); // periode -> item; uid item -> transaksi
+  function sync(){
+    const data=read('si_belanja_periode')||{};let ubah=false;
+    master={};pemilik=new Map();
+    Object.entries(data).forEach(([p,v])=>{
+      master[p]=Object.values((v&&v.items)||[]).filter(Boolean);
+      master[p].forEach(i=>{if(!i.uid){i.uid=uid();ubah=true;
+        if(!get(activeId())&&currentPeriodKey===p){const m=belanjaItems.find(x=>x.id===i.id);if(m)m.uid=i.uid;}}});
+    });
+    if(ubah)put('si_belanja_periode',data);
+    const list=all(),hasil=new Map(list.map(t=>[t,[]]));
+    // pertama cocokkan lewat kode item, lalu lewat nama + jumlah (bila rincian ditempel ulang)
+    list.forEach(t=>{if(t.src)t.src.items.forEach((r,n)=>{
+      const m=(master[t.src.periode]||[]).find(i=>i.uid===r.uid&&!pemilik.has(i.uid));
+      if(m){pemilik.set(m.uid,t);hasil.get(t)[n]=m;}});});
+    list.forEach(t=>{
+      const f=t.data.form||{},periode=t.src?t.src.periode:f.in_bulan+' '+f.in_tahun;
+      const refs=t.src?t.src.items:[{nama:t.uraian,jumlah:t.jumlah}];
+      refs.forEach((r,n)=>{if(hasil.get(t)[n])return;
+        const m=(master[periode]||[]).find(i=>!pemilik.has(i.uid)&&sama(i,r));
+        if(m){pemilik.set(m.uid,t);hasil.get(t)[n]=m;}});
+    });
+    // data transaksi mengikuti rincian belanja
+    list.forEach(t=>{
+      const h=hasil.get(t);if(t.id===activeId()&&t.src)return;
+      if(!h.some(Boolean))return;
+      const periode=t.src?t.src.periode:t.data.form.in_bulan+' '+t.data.form.in_tahun;
+      const refs=t.src?t.src.items:[{nama:t.uraian,jumlah:t.jumlah}];
+      const baruSrc={periode,items:refs.map((r,n)=>h[n]?{uid:h[n].uid,nama:h[n].nama,jumlah:+h[n].jumlah,ppn:h[n].ppn||0,pph:h[n].pph||0,rekId:h[n].rekId,ket:h[n].ket||h[n].nama}:r)};
+      if(JSON.stringify(baruSrc)===JSON.stringify(t.src))return;
+      const pertama=!t.src;t.src=baruSrc;
+      if(!pertama){
+        t.data.items=baruSrc.items.map((r,n)=>Object.assign({},r,{id:n+1,checked:true}));t.data.nextId=baruSrc.items.length+1;
+        t.jumlah=baruSrc.items.reduce((a,r)=>a+r.jumlah,0);
+      }
+      put(key(t.id),t);
+    });
+  }
+
+  // ---- keterangan pada halaman rincian belanja ----
+  function tandai(){
+    const box=id$('belanja-inputs');if(!box||get(activeId()))return;
+    const n={belum:0,proses:0,lengkap:0};
+    box.querySelectorAll('.belanja-row').forEach(row=>{
+      const item=belanjaItems.find(i=>String(i.id)===row.dataset.id);if(!item)return;
+      const t=item.uid&&pemilik.get(item.uid),k=status(t);n[k]++;
+      let s=row.querySelector('.bl-st');if(!s){s=el('div','bl-st');row.append(s);}
+      const html=badge(k)+(t?'<span>'+esc(t.bukti||'tanpa nomor')+', '+tglIndo(t.tgl)+(k==='proses'?'. Belum: '+esc(kurang(t).join(', ')):'')+'</span>':'')+
+        '<button type="button" class="tb" data-b="'+(t?'isi':'buat')+'" data-v="'+esc(t?t.id:item.uid||'')+'">'+(k==='belum'?'Buat transaksi':k==='proses'?'Lengkapi dokumen':'Buka / cetak')+'</button>';
+      if(s.innerHTML!==html)s.innerHTML=html;
+    });
+    let sum=id$('bl-sum');if(!sum){sum=el('div');sum.id='bl-sum';box.closest('.belanja-list-wrap').before(sum);}
+    sum.innerHTML=Object.keys(n).map(k=>'<span class="st st-'+k+'">'+STATUS[k]+': '+n[k]+'</span>').join('');
+  }
+
 
   // ---- ambil & pasang isi formulir ----
   function snap(){
@@ -3957,7 +4029,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     const s=t.data,f=s.form||{},m=[],isi=i=>String(f[i]||'').trim(),foto=s.foto||{},ada=(a,fn)=>Object.values(a||{}).some(fn);
     const total=Object.values(s.items||[]).filter(i=>i.checked).reduce((a,i)=>a+(+i.jumlah||0),0);
     if(!t.bukti)m.push('nomor bukti');
-    if(total!==t.jumlah)m.push('total rincian belanja belum sama dengan BKU');
+    if(total!==t.jumlah)m.push('total rincian belanja belum sama dengan nilai transaksi');
     if(t.jenis!=='upah'&&!isi('in_nama_penjual'))m.push('nama penjual/penerima');
     if(t.jenis==='barang'){if(!isi('in_nik_penjual'))m.push('NIK penjual');if(!isi('in_alamat_penjual'))m.push('alamat toko');}
     if((t.jenis==='barang'||t.jenis==='makan')&&!foto.si_foto_nota)m.push('foto nota');
@@ -3969,18 +4041,19 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   const lengkap=t=>t.manual||!kurang(t).length;
 
   // ---- tambah, buka, tutup, hapus ----
-  function baru(tgl,bukti,uraian,jumlah,jenis){
-    const base=read('si_trxumum')||snap(), form=Object.assign({},base.form);
+  function baru(tgl,bukti,uraian,jenis,periode,items){
+    const base=(get(activeId())&&read('si_trxumum'))||snap(), form=Object.assign({},base.form);
     ['in_nama_penjual','in_nik_penjual','in_alamat_penjual','in_telp_penjual','in_rek_penjual','in_terbilang','in_nama_kuasa2','in_alamat_kuasa2','in_nik_kuasa2','in_telp_kuasa2','in_no_pb1','in_pb1_jumlah',
      'in_foto_cap_1','in_foto_cap_2','in_foto_cap_3','in_foto_cap_4','in_foto_cap_5','in_foto_cap_6'].forEach(i=>form[i]='');
-    const [y,m]=tgl.split('-').map(Number);
-    Object.assign(form,{in_bulan:BLN[m-1],in_tahun:String(y),in_tgl:tglIndo(tgl),in_tgl_terima:tglIndo(tgl),
+    const [bln,thn]=periode.split(' ');
+    Object.assign(form,{in_bulan:bln,in_tahun:thn,in_tgl:tglIndo(tgl),in_tgl_terima:tglIndo(tgl),
       in_hari:new Date(tgl+'T12:00').toLocaleDateString('id-ID',{weekday:'long'}),in_catatan:uraian,in_nama_pekerjaan:uraian,in_no_invoice:bukti});
-    const i=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-    return put(key(i),{id:i,tgl,bukti,uraian,jumlah,jenis,data:{form,pbj:jenis==='barang',pb1:jenis==='makan',
-      items:[{id:1,nama:uraian,ket:uraian,jumlah,ppn:0,pph:0,rekId:1,checked:true}],nextId:2,peserta:base.peserta,foto:{}}});
+    const i=uid(),refs=items.map(x=>({uid:x.uid,nama:x.nama,jumlah:+x.jumlah||0,ppn:x.ppn||0,pph:x.pph||0,rekId:x.rekId,ket:x.ket||x.nama}));
+    return put(key(i),{id:i,tgl,bukti,uraian,jenis,jumlah:refs.reduce((a,r)=>a+r.jumlah,0),src:{periode,items:refs},
+      data:{form,pbj:jenis==='barang',pb1:jenis==='makan',items:refs.map((r,n)=>Object.assign({},r,{id:n+1,checked:true})),nextId:refs.length+1,peserta:base.peserta,foto:{}}});
   }
   function buka(i,lanjut){
+    if(activeId()!==i)sync();
     const t=get(i);if(!t)return;
     if(activeId()!==i){
       if(get(activeId()))capture();else put('si_trxumum',snap());
@@ -3989,7 +4062,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     if(lanjut)go(lanjut);render();
   }
   function tutup(){
-    capture();localStorage.removeItem('si_trxaktif');const u=read('si_trxumum');if(u)apply(u);render();
+    capture();localStorage.removeItem('si_trxaktif');const u=read('si_trxumum');if(u){apply(u);applying=true;try{loadBelanjaLocal();}finally{applying=false;}updateSurat();}render();
   }
   function hapus(i){
     const t=get(i);if(!t||!confirm('Hapus transaksi "'+t.uraian+'" beserta isian dan fotonya?'))return;
@@ -3999,51 +4072,64 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 
   // ---- tampilan ----
   const page=el('section','page');page.dataset.page='transaksi';
-  page.innerHTML='<h2 class="page-title">Transaksi pembelanjaan<small>Masukkan sesuai BKU, lalu lengkapi dokumen tiap transaksi</small></h2><div class="card">'+
-    '<div class="trx-add"><label>Tanggal<input type="date" id="t-tgl"></label><label>No. bukti<input id="t-bukti" placeholder="BPU01"></label>'+
-    '<label>Uraian sesuai BKU<input id="t-uraian"></label><label>Jumlah (Rp)<input type="number" min="1" id="t-jml"></label>'+
+  page.innerHTML='<h2 class="page-title">Transaksi pembelanjaan<small>Diambil dari Rincian Belanja. Centang item, isi tanggal dan nomor bukti, lalu lengkapi dokumennya</small></h2><div class="card">'+
+    '<div class="trx-tabs">'+Object.keys(STATUS).map(k=>'<button type="button" class="tb" data-t="tab" data-v="'+k+'"></button>').join('')+'<select id="trx-bulan" aria-label="Saring bulan"></select></div>'+
+    '<div id="trx-form"><p id="t-info"></p><div class="trx-add"><label>Tanggal<input type="date" id="t-tgl"></label><label>No. bukti<input id="t-bukti" placeholder="BPU01"></label>'+
+    '<label>Uraian<input id="t-uraian"></label>'+
     '<label>Jenis<select id="t-jenis">'+Object.entries(JENIS).map(([k,v])=>'<option value="'+k+'">'+v[0]+'</option>').join('')+'</select></label>'+
-    '<button type="button" class="tb main" data-t="add">+ Tambah transaksi</button></div>'+
-    '<details style="margin-top:14px"><summary>Tempel banyak transaksi dari BKU (Excel)</summary><p style="font-size:12px;color:var(--mute)">Salin 4 kolom berurutan: Tanggal, No. bukti, Uraian, Pengeluaran. Contoh: 14/01/2026 | BPU01 | Belanja ATK | 91100</p>'+
-    '<textarea id="trx-paste" rows="5"></textarea><button type="button" class="tb main" data-t="paste">Tambahkan semua</button></details>'+
-    '<div class="trx-tabs"><button type="button" class="tb" data-t="tab" data-v="belum"></button><button type="button" class="tb" data-t="tab" data-v="sudah"></button><select id="trx-bulan" aria-label="Saring bulan"></select></div><div id="trx-list"></div></div>';
+    '<button type="button" class="tb main" data-t="add">+ Buat transaksi</button></div></div><div id="trx-list"></div></div>';
   $('#editor-panel').append(page);pages.transaksi=page;
   const banner=el('div');banner.id='trx-banner';$('#editor-panel').prepend(banner);
-  const nav=el('button',null,'🧾 Transaksi BKU <span class="badge"></span>');nav.dataset.go='transaksi';
+  const nav=el('button',null,'🧾 Transaksi <span class="badge" title="Transaksi dalam proses"></span>');nav.dataset.go='transaksi';
   side.querySelector('h6').after(nav);
 
+  const belumList=()=>Object.keys(master).sort((a,b)=>urut(a)-urut(b)).flatMap(p=>master[p].filter(i=>!pemilik.has(i.uid)).map(i=>({p,i})));
+  const dipilih=()=>belumList().filter(x=>pilih.has(x.i.uid));
+  function isiForm(){
+    const c=dipilih(),nama=c.map(x=>x.i.nama).join(', ');
+    id$('t-info').textContent=c.length?c.length+' item dipilih, total '+fmtRupiah(c.reduce((a,x)=>a+(+x.i.jumlah||0),0)):'Centang item di bawah. Beberapa item dalam satu nota bisa dijadikan satu transaksi.';
+    const u=id$('t-uraian');
+    if(u.value===(u.dataset.auto||'')){u.value=nama;u.dataset.auto=nama;if(nama)id$('t-jenis').value=tebak(nama);}
+  }
+  const periodeTrx=t=>t.src?t.src.periode:t.data.form.in_bulan+' '+t.data.form.in_tahun;
+
   function render(){
-    const list=all(),belum=list.filter(t=>!lengkap(t)),act=get(activeId());
-    nav.querySelector('.badge').textContent=belum.length;
-    page.querySelector('[data-v=belum]').textContent='Belum dilengkapi ('+belum.length+')';
-    page.querySelector('[data-v=sudah]').textContent='Sudah lengkap ('+(list.length-belum.length)+')';
-    page.querySelectorAll('[data-t=tab]').forEach(b=>b.classList.toggle('main',b.dataset.v===tab));
-    const bulans=[...new Set(list.map(t=>t.tgl.slice(0,7)))];if(!bulans.includes(bulan))bulan='';
-    id$('trx-bulan').innerHTML='<option value="">Semua bulan</option>'+bulans.map(b=>'<option value="'+b+'"'+(b===bulan?' selected':'')+'>'+BLN[+b.slice(5)-1]+' '+b.slice(0,4)+'</option>').join('');
-    const show=list.filter(t=>lengkap(t)===(tab==='sudah')&&(!bulan||t.tgl.startsWith(bulan)));
-    id$('trx-list').innerHTML=show.map(t=>{const ok=lengkap(t),m=kurang(t);
-      return '<div class="trx'+(ok?' ok':'')+(act&&act.id===t.id?' act':'')+'" data-id="'+esc(t.id)+'"><div class="trx-top"><div><small>'+tglIndo(t.tgl)+', '+esc(t.bukti||'tanpa nomor')+'</small><b>'+esc(t.uraian)+'</b></div><div class="amt">'+fmtRupiah(t.jumlah)+'</div></div>'+
-      '<div class="trx-miss">'+(ok?'✓ Lengkap'+(t.manual&&m.length?' (ditandai manual)':''):'Belum: '+m.join(', '))+'</div><div class="trx-act">'+
+    sync();
+    const list=all(),act=get(activeId()),kosong=belumList();
+    const per=[...new Set([...Object.keys(master).filter(p=>master[p].length),...list.map(periodeTrx)])].sort((a,b)=>urut(a)-urut(b));
+    if(!per.includes(bulan))bulan='';
+    const cocok=p=>!bulan||p===bulan;
+    const isi={belum:kosong.filter(x=>cocok(x.p)),proses:list.filter(t=>!lengkap(t)&&cocok(periodeTrx(t))),lengkap:list.filter(t=>lengkap(t)&&cocok(periodeTrx(t)))};
+    [...pilih].forEach(u=>{if(!isi.belum.some(x=>x.i.uid===u))pilih.delete(u);});
+    nav.querySelector('.badge').textContent=list.filter(t=>!lengkap(t)).length;
+    page.querySelectorAll('[data-t=tab]').forEach(b=>{b.textContent=STATUS[b.dataset.v]+' ('+isi[b.dataset.v].length+')';b.classList.toggle('main',b.dataset.v===tab);});
+    id$('trx-bulan').innerHTML='<option value="">Semua bulan</option>'+per.map(p=>'<option'+(p===bulan?' selected':'')+'>'+esc(p)+'</option>').join('');
+    id$('trx-form').style.display=tab==='belum'&&isi.belum.length?'':'none';
+    const kartu=t=>{const ok=lengkap(t),m=kurang(t),hilang=t.src?t.src.items.filter(r=>!pemilik.has(r.uid)).length:1;
+      return '<div class="trx'+(ok?' ok':'')+(act&&act.id===t.id?' act':'')+'" data-id="'+esc(t.id)+'"><div class="trx-top"><div><small>'+badge(status(t))+' '+tglIndo(t.tgl)+', '+esc(t.bukti||'tanpa nomor')+', belanja '+esc(periodeTrx(t))+'</small><b>'+esc(t.uraian)+'</b></div><div class="amt">'+fmtRupiah(t.jumlah)+'</div></div>'+
+      '<div class="trx-miss">'+(ok?'✓ Lengkap'+(t.manual&&m.length?' (ditandai manual)':''):'Belum: '+m.join(', '))+(hilang?'<br>Ada item yang tidak ditemukan di Rincian Belanja.':'')+'</div><div class="trx-act">'+
       '<select aria-label="Jenis transaksi">'+Object.entries(JENIS).map(([k,v])=>'<option value="'+k+'"'+(k===t.jenis?' selected':'')+'>'+v[0]+'</option>').join('')+'</select>'+
       '<button type="button" class="tb main" data-t="isi">'+(ok?'Ubah isian':'Lengkapi dokumen')+'</button><button type="button" class="tb" data-t="cetak">Cetak dokumen</button>'+
       (ok?(t.manual?'<button type="button" class="tb" data-t="manual">Batalkan tanda lengkap</button>':''):'<button type="button" class="tb" data-t="manual">Tandai lengkap</button>')+
-      '<button type="button" class="tb del" data-t="hapus">Hapus</button></div></div>';}).join('')||
-      '<p style="color:var(--mute);font-size:13px">'+(list.length?'Tidak ada transaksi di daftar ini.':'Belum ada transaksi. Tambahkan dari BKU di formulir atas.')+'</p>';
+      '<button type="button" class="tb del" data-t="hapus">Hapus</button></div></div>';};
+    const baris=x=>'<label class="pick"><input type="checkbox" data-pick="'+esc(x.i.uid)+'"'+(pilih.has(x.i.uid)?' checked':'')+'><span><small>'+esc(x.p)+'</small>'+esc(x.i.nama)+'</span><b>'+fmtRupiah(+x.i.jumlah||0)+'</b>'+badge('belum')+'</label>';
+    id$('trx-list').innerHTML=isi[tab].map(tab==='belum'?baris:kartu).join('')||
+      '<p style="color:var(--mute);font-size:13px">'+(per.length?'Tidak ada data di daftar ini.':'Rincian belanja masih kosong. Isi dulu di menu Keuangan, Rincian belanja.')+'</p>';
+    isiForm();
     banner.innerHTML=act?'<span>Sedang mengisi: <b>'+esc(act.bukti)+' '+esc(act.uraian)+'</b> ('+(lengkap(act)?'lengkap':'belum: '+kurang(act).join(', '))+')</span><span><button type="button" class="tb" data-go="transaksi">Daftar transaksi</button> <button type="button" class="tb" data-t="tutup">Tutup</button></span>'
       :'<span>Belum memilih transaksi. Isian di sini masuk ke draf umum.</span><button type="button" class="tb" data-go="transaksi">Pilih transaksi</button>';
     $('#print-view .page-title small').textContent=act?'Dokumen transaksi: '+act.bukti+' '+act.uraian:'Draf umum. Pilih transaksi untuk mencetak dokumennya.';
-  }
-  function tanggal(x){
-    x=x.trim();let m=x.match(/^(\d{4})-(\d\d?)-(\d\d?)$/),y,b,h;
-    if(m)[,y,b,h]=m;
-    else if(m=x.match(/^(\d\d?)[\/.-](\d\d?)[\/.-](\d{4})$/))[,h,b,y]=m;
-    else if(m=x.match(/^(\d\d?)[ -]([A-Za-z]{3})[a-z]*[ -](\d{4})$/)){h=m[1];y=m[3];b=BLN.findIndex(n=>n.toLowerCase().startsWith(m[2].toLowerCase()))+1;}
-    else return null;
-    const dt=new Date(+y,b-1,+h);
-    return dt.getMonth()===b-1&&dt.getDate()===+h?y+'-'+String(b).padStart(2,'0')+'-'+String(h).padStart(2,'0'):null;
+    tandai();
   }
   $('#app-wrapper').addEventListener('click',e=>{
-    if(e.target.closest('[data-go]')){setTimeout(render);return;}
+    const g=e.target.closest('[data-go]');
+    if(g){if(g.dataset.go==='belanja'&&get(activeId()))tutup();setTimeout(render);return;}
+    const q=e.target.closest('[data-b]');
+    if(q){
+      if(q.dataset.b==='buat'){sync();pilih.clear();pilih.add(q.dataset.v);tab='belum';bulan='';go('transaksi');render();id$('trx-form').scrollIntoView();}
+      else{const t=get(q.dataset.v);if(t){tab=status(t);bulan='';buka(t.id,'transaksi');page.querySelector('.trx.act')?.scrollIntoView({block:'center'});}}
+      return;
+    }
     const b=e.target.closest('[data-t]');if(!b)return;
     const a=b.dataset.t,i=b.closest('.trx')?.dataset.id;
     if(a==='tab'){tab=b.dataset.v;render();}
@@ -4054,28 +4140,26 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       document.querySelectorAll('.print-doc-check').forEach(c=>c.checked=docs.includes(c.value));updatePrintSelectionCount();go('print:trx');render();}
     if(a==='manual'){capture();const t=get(i);t.manual=!t.manual;put(key(i),t);render();}
     if(a==='add'){
-      const v=x=>id$(x).value.trim(),jml=Math.round(+v('t-jml'));
-      if(!v('t-tgl')||!v('t-uraian')||!(jml>0)){showStatus('Isi tanggal, uraian, dan jumlah.',true);return;}
-      if(baru(v('t-tgl'),v('t-bukti'),v('t-uraian'),jml,v('t-jenis'))){['t-bukti','t-uraian','t-jml'].forEach(x=>id$(x).value='');tab='belum';bulan='';render();}
-    }
-    if(a==='paste'){
-      const gagal=[];let n=0;
-      id$('trx-paste').value.split('\n').filter(l=>l.trim()).forEach(l=>{
-        const c=l.split(l.includes('\t')?'\t':'|').map(x=>x.trim());
-        const tg=c.length===4&&tanggal(c[0]),jml=c.length===4?+c[3].replace(/Rp|\s|\./gi,'').replace(/,(\d\d|-)$/,''):0;
-        if(tg&&c[2]&&jml>0&&baru(tg,c[1],c[2],jml,tebak(c[2])))n++;else gagal.push(l);
-      });
-      id$('trx-paste').value=gagal.join('\n');tab='belum';bulan='';render();
-      showStatus(n+' transaksi ditambahkan.'+(gagal.length?' '+gagal.length+' baris tidak terbaca (masih di kotak).':' Periksa jenis tiap transaksi.'),gagal.length>0);
+      sync();
+      const v=x=>id$(x).value.trim(),c=dipilih();
+      if(!c.length){showStatus('Centang item belanja terlebih dahulu.',true);return;}
+      if(new Set(c.map(x=>x.p)).size>1){showStatus('Satu transaksi hanya boleh berisi item dari bulan yang sama.',true);return;}
+      if(!v('t-tgl')||!v('t-uraian')){showStatus('Isi tanggal dan uraian.',true);return;}
+      if(baru(v('t-tgl'),v('t-bukti'),v('t-uraian'),v('t-jenis'),c[0].p,c.map(x=>x.i))){
+        pilih.clear();['t-bukti','t-uraian'].forEach(x=>id$(x).value='');id$('t-uraian').dataset.auto='';tab='proses';render();
+        showStatus('Transaksi dibuat. Lanjutkan dengan Lengkapi dokumen.',false);}
     }
   });
   page.addEventListener('change',e=>{
     if(e.target.id==='trx-bulan'){bulan=e.target.value;render();return;}
+    if(e.target.dataset.pick){const u=e.target.dataset.pick;e.target.checked?pilih.add(u):pilih.delete(u);isiForm();return;}
     const c=e.target.closest('.trx');if(!c)return;
     capture();const t=get(c.dataset.id);t.jenis=e.target.value;t.manual=false;t.data.pbj=t.jenis==='barang';put(key(t.id),t);
     if(activeId()===t.id)apply(t.data);render();
   });
   id$('t-uraian').addEventListener('input',e=>id$('t-jenis').value=tebak(e.target.value));
+  const oRows=window.renderEditorRows;
+  window.renderEditorRows=function(){oRows();sync();tandai();};
 
   // ---- sambungkan ke fungsi lama ----
   let timer;
