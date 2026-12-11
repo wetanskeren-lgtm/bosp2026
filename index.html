@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>BOSP 2026 KECAMATAN MAJALENGKA</title>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
@@ -603,6 +604,80 @@ body{background:var(--bg)!important;color:var(--text);}
 }
 </style>
 <base target="_blank">
+<style id="ui2">
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+:root{--ink:#111c3d;--ink2:#1c2a55;--indigo:#3346d3;--kunyit:#f4ad15;--paper:#f2f4fa;--line:#dfe3f0;--text:#1b2547;--mute:#626b89;--side:264px}
+body{background:var(--paper)!important;font-family:"Plus Jakarta Sans","Segoe UI",sans-serif}
+#app-wrapper button,#app-wrapper input,#app-wrapper select,#app-wrapper textarea{font-family:"Plus Jakarta Sans","Segoe UI",sans-serif}
+.dashboard-topbar{left:var(--side)!important;height:68px!important;background:#fff!important;color:var(--text)!important;box-shadow:none!important;border-bottom:1px solid var(--line)}
+.brand-icon,.topbar-icon[title="Pengaturan"]{display:none!important}
+.brand-title{font-size:15px!important}.brand-school{font-size:12px!important;color:var(--mute);opacity:1!important}
+.admin-badge,.topbar-icon{background:var(--paper)!important;color:var(--text)}
+#cloud-sync-status{font-size:11px;color:var(--mute)}#cloud-sync-status small{display:block}
+#menu-btn{display:none;border:0;background:var(--paper);border-radius:10px;width:40px;height:40px;font-size:20px;cursor:pointer;margin-right:10px;flex:0 0 40px}
+.nav2{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--ink);color:#c9d0ee;overflow-y:auto;z-index:2500;padding:0 12px 24px;transition:transform .2s}
+.nav2-brand{display:flex;gap:12px;align-items:center;padding:18px 6px 20px;color:#fff;font-weight:800;font-size:14px;line-height:1.3}
+.nav2-brand i{font-style:normal;width:42px;height:42px;flex:0 0 42px;border-radius:12px;background:var(--kunyit);color:var(--ink);display:grid;place-items:center;font-size:13px}
+.nav2 h6{margin:20px 10px 6px;font-size:12px;color:#8c98c8;font-weight:700}
+.nav2 button,.nav2 a{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:inherit;text-align:left;font-size:13px;font-weight:600;padding:10px;border-radius:10px;cursor:pointer;text-decoration:none}
+.nav2 button:hover,.nav2 a:hover{background:var(--ink2);color:#fff}
+.nav2 .chev{margin-left:auto;transition:transform .2s}.nav2 .open>.parent .chev{transform:rotate(90deg)}
+.nav2 .sub{display:none;margin:2px 0 6px 19px;padding-left:9px;border-left:2px solid #303f74}
+.nav2 .open>.sub{display:block}
+.nav2 .sub button{font-size:12px;font-weight:500;padding:8px 10px}
+.nav2 button.on{background:var(--indigo);color:#fff;box-shadow:inset 4px 0 0 var(--kunyit)}
+#app-wrapper #editor-panel{padding:92px 32px 48px calc(var(--side) + 32px)!important;min-height:0!important;background:none!important}
+.page{display:none;max-width:1100px;margin:0 auto}.page.on{display:block}
+.page-title{margin:0 0 18px;font-size:24px;font-weight:800;color:var(--ink)}
+.page-title small{display:block;font-size:13px;font-weight:500;color:var(--mute);margin-top:3px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}
+.card .form-section-title{background:none!important;border:0!important;box-shadow:none!important;border-bottom:1px solid var(--line)!important;border-radius:0!important;padding:0 0 10px!important;margin:22px 0 14px!important;font-size:14px!important;color:var(--ink)!important}
+.card>.form-section-title:first-child{margin-top:0!important}
+.card .form-grid{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))!important;gap:16px!important}
+.card .input-group label{font-size:12px!important;font-weight:600!important;color:var(--mute)!important}
+.card .input-group input,.card .input-group select,.card .input-group textarea{font-size:13px!important;padding:11px 12px!important;border-radius:10px!important;box-shadow:none!important}
+.card .input-group textarea{min-height:130px}
+.card [style*="color:#bdc3c7"],.card [style*="color:#95a5a6"]{color:var(--mute)!important;font-size:12px!important}
+.card [style*="color:#f1c40f"]{color:var(--indigo)!important;font-size:13px!important;margin-top:18px!important}
+.card [style*="color:#1abc9c"],.card [style*="color:#2ecc71"]{color:#12805c!important}
+.card .belanja-list-wrap,.card .scroll-x{overflow-x:auto}
+.card .belanja-header-row,.card #belanja-inputs,.card .scroll-x>*{min-width:660px}
+.pager{display:flex;justify-content:space-between;gap:10px;margin-top:16px}
+.pager button{border:1px solid var(--line);background:#fff;color:var(--text);border-radius:10px;padding:11px 18px;font-weight:700;cursor:pointer}
+.pager button:last-child{background:var(--indigo);border-color:var(--indigo);color:#fff;margin-left:auto}
+.hero{background:var(--ink);color:#fff;border-radius:20px;padding:30px;margin-bottom:18px;border-bottom:6px solid var(--kunyit)}
+.hero h1{margin:0 0 8px;font-size:26px}.hero p{margin:0;color:#c9d0ee;font-size:14px;line-height:1.6}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tiles button{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;text-align:left;cursor:pointer;color:var(--text);font-size:14px;font-weight:800}
+.tiles button span{display:block;font-weight:500;font-size:12px;color:var(--mute);margin-top:5px}
+.tiles button:hover{border-color:var(--indigo)}
+#print-view{display:none;padding:92px 32px 40px calc(var(--side) + 32px)}
+#print-view.on{display:block}
+.desk{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;align-items:start}
+#print-view .print-selector{display:block!important;position:sticky!important;top:84px!important;right:auto!important;width:auto!important;max-height:none!important;margin:0!important;box-shadow:none!important}
+#print-view .print-doc-list{max-height:calc(100vh - 390px)!important;min-height:140px}
+#print-view .print-doc-item{font-size:12px!important}
+#print-view .print-doc-item.viewing{border-color:var(--indigo)!important;background:#e9ecff!important}
+#print-view .print-doc-item span{flex:1}
+#print-view .eye{border:0;background:var(--paper);border-radius:7px;padding:5px 8px;font-size:11px;font-weight:700;color:var(--indigo);cursor:pointer}
+#print-view .print-actions button,#print-view .print-panel-actions button{font-size:12px}
+#doc-stage{background:#cfd4e6;border-radius:16px;padding:20px;overflow:auto}
+#doc-stage>.container{display:none;margin:0 auto;zoom:var(--z,1)}
+#doc-stage img[src=""]{visibility:hidden}
+#doc-stage>.container.is-preview{display:block}
+#status_msg{position:fixed;right:20px;bottom:20px;z-index:3000;max-width:360px;box-shadow:0 10px 30px rgba(17,28,61,.2)}
+#app-wrapper button:focus-visible{outline:3px solid var(--kunyit);outline-offset:2px}
+#scrim{display:none;position:fixed;inset:0;background:rgba(10,15,35,.5);z-index:2400}
+@media(max-width:1100px){.desk{grid-template-columns:1fr}#print-view .print-selector{position:static!important}#print-view .print-doc-list{max-height:260px!important}}
+@media(max-width:860px){
+ .nav2{transform:translateX(-100%)}body.menu .nav2{transform:none}body.menu #scrim{display:block}
+ #menu-btn{display:block}.dashboard-topbar{left:0!important;padding:0 12px!important}.admin-badge{display:none!important}
+ #app-wrapper #editor-panel{padding:84px 12px 30px!important}#print-view{padding:84px 12px 30px}.card{padding:16px}
+}
+@media print{.nav2,#scrim,#status_msg,#print-view .print-selector,#print-view>.page-title,#editor-panel{display:none!important}
+ #print-view{display:block!important;padding:0!important}.desk{display:block}#doc-stage{background:none;padding:0;overflow:visible}
+ #doc-stage>.container{display:block;zoom:1}}
+</style>
 </head>
 <body>
 <!-- LOGIN / REGISTRASI SEKOLAH BERBASIS FIREBASE -->
@@ -932,7 +1007,15 @@ body{background:var(--bg)!important;color:var(--text);}
                 <input type="file" accept="image/*" onchange="handleFotoUpload(this,'si_foto_4','prev_foto_4')">
                 <img id="prev_foto_4" class="upload-preview">
                 <input type="text" id="in_foto_cap_4" placeholder="Keterangan foto 4" oninput="autoSave()">
-                            <div class="input-group"><label>Foto Dokumentasi #6:</label>
+                <button class="btn btn-red btn-small" onclick="clearFoto('si_foto_4','prev_foto_4')">Hapus</button>
+            </div>
+            <div class="input-group"><label>Foto Dokumentasi #5:</label>
+                <input type="file" accept="image/*" onchange="handleFotoUpload(this,'si_foto_5','prev_foto_5')">
+                <img id="prev_foto_5" class="upload-preview">
+                <input type="text" id="in_foto_cap_5" placeholder="Keterangan foto 5" oninput="autoSave()">
+                <button class="btn btn-red btn-small" onclick="clearFoto('si_foto_5','prev_foto_5')">Hapus</button>
+            </div>
+            <div class="input-group"><label>Foto Dokumentasi #6:</label>
                 <input type="file" accept="image/*" onchange="handleFotoUpload(this,'si_foto_6','prev_foto_6')">
                 <img id="prev_foto_6" class="upload-preview">
                 <input type="text" id="in_foto_cap_6" placeholder="Keterangan foto 6" oninput="autoSave()">
@@ -3635,5 +3718,134 @@ body{background:var(--bg)!important;color:var(--text);}
     }
 </script>
 
+<script id="ui2-js">
+(function(){
+  const $=s=>document.querySelector(s), el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;};
+  const panel=$('#editor-panel'), app=$('#app-wrapper');
+  // [id, label, judul awal bagian asli, keterangan]
+  const GROUPS=[
+    ['Data sekolah','🏫',[['identitas','Identitas & pejabat','0.','Sekolah, kepala sekolah, bendahara'],['surat','Surat & logo','1.','Logo, nomor dan tanggal surat']]],
+    ['Keuangan','💰',[['rekening','Data rekening','2.','Master rekening penerima'],['belanja','Rincian belanja','3.','Paste dan ceklis belanja per bulan']]],
+    ['Pihak terkait','👥',[['penjual','Penjual','5.','Penjual atau penerima kuasa'],['kuasa','Surat kuasa & upah','5A.','Pemberi kuasa dan daftar upah'],['rapat','Peserta rapat','5B.','Acara, notula, dan peserta'],['manmin','Penerima MAN/MIN','5C.','Daftar penerima makan minum']]],
+    ['Dokumen PBJ','📑',[['pbj','Data PBJ','7.','Penyedia dan nomor dokumen'],['catatan','Catatan & terbilang','6.','Catatan pada dokumen'],['foto','Foto pendukung','7B.','Nota, PB1, dan dokumentasi']]]
+  ];
+  const CETAK=[
+    ['all','Semua dokumen',null],
+    ['si','SI & Surat Kuasa',['doc-si','doc-kuasa','doc-sptjm','doc-daftar-upah']],
+    ['plan','Perencanaan PBJ',['doc-perencanaan','doc-pembandingan','doc-negosiasi','doc-kesepakatan','doc-sp','doc-spk','doc-sk']],
+    ['terima','Pemeriksaan & bayar',['doc-shp','doc-ba','doc-kuitansi','doc-bast','doc-nota','doc-pb1']],
+    ['lampiran','Lampiran rapat & foto',['doc-hadir','doc-penerima-manmin','doc-notula','doc-foto']]
+  ];
+  const INPUTS=GROUPS.flatMap(g=>g[2]);
+
+  // Pecah form asli menjadi halaman (elemen dipindah, ID dan fungsi tetap sama)
+  const kids=[...panel.children], pages={}, selector=$('.print-selector'), status=$('#status_msg');
+  const newPage=(key,title,desc)=>{const p=el('section','page');p.dataset.page=key;
+    p.append(el('h2','page-title',title+'<small>'+desc+'</small>'),el('div','card'));pages[key]=p;return p.lastChild;};
+  INPUTS.forEach(i=>newPage(i[0],i[1],i[3]));
+  newPage('backup','Backup & pemulihan','Simpan atau pulihkan data sekolah');
+  let target=null;
+  kids.forEach(n=>{
+    if(n===selector||n===status||n.classList.contains('editor-welcome')) return;
+    if(n.classList.contains('form-section-title')){
+      const t=n.textContent.trim();
+      if(t.startsWith('8.')){target=null;n.remove();return;}
+      if(t.includes('BACKUP')) target=pages.backup.lastChild;
+      else if(!t.startsWith('4.')){const f=INPUTS.find(i=>t.startsWith(i[2]));if(f)target=pages[f[0]].lastChild;}
+      n.textContent=t.replace(/^(\d+[A-Z]?\.|💾)\s*/,'');
+    }
+    if(target) target.append(n);
+  });
+  ['kuasa-pemberi-inputs','upah-inputs','penerima-manmin-inputs','rekening-inputs'].forEach(id=>{
+    const list=Object.values(pages).map(p=>p.querySelector('#'+id)).find(Boolean), w=el('div','scroll-x'); const head=list.previousElementSibling;
+    list.before(w); if(head&&head.style.display==='grid') w.append(head); w.append(list);
+  });
+  panel.innerHTML=''; 
+
+  const home=el('section','page'); home.dataset.page='home';
+  home.innerHTML='<div class="hero"><h1>Administrasi BOSP 2026</h1><p>Isi data di menu Input, lalu buka menu Cetak untuk memilih dan melihat dokumen. Semua perubahan tersimpan otomatis.</p></div><div class="tiles">'+
+    GROUPS.map(g=>'<button data-go="'+g[2][0][0]+'">'+g[1]+' '+g[0]+'<span>'+g[2].map(i=>i[1]).join(', ')+'</span></button>').join('')+
+    '<button data-go="print:all">🖨️ Cetak dokumen<span>Pilih, pratinjau, lalu cetak</span></button></div>';
+  panel.append(home);
+  const order=INPUTS.map(i=>i[0]);
+  Object.entries(pages).forEach(([k,p])=>{
+    const n=order.indexOf(k);
+    if(n>=0){const nav=el('div','pager'), next=INPUTS[n+1], prev=INPUTS[n-1];
+      nav.innerHTML=(prev?'<button data-go="'+prev[0]+'">Kembali: '+prev[1]+'</button>':'')+
+        '<button data-go="'+(next?next[0]:'print:all')+'">'+(next?'Lanjut: '+next[1]:'Lanjut ke cetak')+'</button>';
+      p.append(nav);}
+    panel.append(p);
+  });
+
+  // Halaman cetak terpisah
+  const view=el('div'); view.id='print-view';
+  view.innerHTML='<h2 class="page-title"><span id="print-title"></span><small>Centang yang akan dicetak. Klik Lihat untuk pratinjau.</small></h2><div class="desk"><div></div><div id="doc-stage"></div></div>';
+  panel.after(view);
+  view.querySelector('.desk>div').append(selector);
+  selector.querySelector('[onclick="togglePrintSelector()"]').remove();
+  const stage=view.querySelector('#doc-stage');
+  document.querySelectorAll('#app-wrapper .container[id^="doc-"]').forEach(d=>stage.append(d));
+  document.body.append(status);
+
+  // Sidebar bertingkat
+  $('.dashboard-sidebar').remove();
+  const side=el('aside','nav2 no-print');
+  const group=(name,icon,items)=>'<div class="grp"><button class="parent" aria-expanded="false">'+icon+' '+name+'<span class="chev">›</span></button><div class="sub">'+
+    items.map(i=>'<button data-go="'+i[0]+'">'+i[1]+'</button>').join('')+'</div></div>';
+  side.innerHTML='<div class="nav2-brand"><i>BOSP</i><div>Kecamatan Majalengka<br>Tahun 2026</div></div>'+
+    '<button data-go="home">🏠 Beranda</button><h6>Input data</h6>'+GROUPS.map(g=>group(g[0],g[1],g[2])).join('')+
+    '<h6>Cetak</h6>'+group('Cetak dokumen','🖨️',CETAK.map(c=>['print:'+c[0],c[1]]))+
+    '<h6>Lainnya</h6><button data-go="backup">💾 Backup data</button>'+
+    '<a href="https://mysptpd-bapenda.majalengkakab.go.id" target="_blank" rel="noopener noreferrer">🏛️ MySPTPD Bapenda</a>'+
+    '<a href="https://bosp.kemendikdasmen.go.id/session" target="_blank" rel="noopener noreferrer">📊 Portal BOSP</a>';
+  const scrim=el('div'); scrim.id='scrim'; app.append(side,scrim);
+  const burger=el('button',null,'☰'); burger.id='menu-btn'; burger.setAttribute('aria-label','Buka menu'); $('.brand-area').prepend(burger);
+
+  let filter=null, viewing='doc-si';
+  function fit(){stage.style.setProperty('--z',Math.min(1,(stage.clientWidth-40)/790)||1);stage.querySelectorAll(':scope>.container').forEach(x=>x.classList.toggle('is-preview',x.id===viewing));}
+  addEventListener('resize',()=>{if(view.classList.contains('on'))fit();});
+  function applyFilter(){
+    document.querySelectorAll('.print-doc-item').forEach(item=>{
+      const id=item.querySelector('input').value;
+      item.style.setProperty('display',!filter||filter.includes(id)?'flex':'none','important');
+      item.classList.toggle('viewing',id===viewing);
+    });
+    fit();
+  }
+  function go(key){
+    const isPrint=key.startsWith('print:');
+    panel.style.display=isPrint?'none':'block'; view.classList.toggle('on',isPrint);
+    panel.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.dataset.page===key));
+    side.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===key));
+    const active=side.querySelector('.sub [data-go="'+key+'"]');
+    if(active){const g=active.closest('.grp');g.classList.add('open');g.firstChild.setAttribute('aria-expanded','true');}
+    if(isPrint){const c=CETAK.find(x=>'print:'+x[0]===key);filter=c[2];$('#print-title').textContent=c[1];
+      if(filter&&!filter.includes(viewing))viewing=filter[0];
+      if(typeof updateSurat==='function'){try{updateSurat();}catch(e){}} applyFilter();}
+    document.body.classList.remove('menu'); window.scrollTo(0,0);
+  }
+  app.addEventListener('click',e=>{
+    const b=e.target.closest('[data-go]'); if(b){go(b.dataset.go);return;}
+    const p=e.target.closest('.parent'); if(p){p.setAttribute('aria-expanded',p.parentNode.classList.toggle('open'));return;}
+    if(e.target===burger) document.body.classList.toggle('menu');
+    if(e.target===scrim) document.body.classList.remove('menu');
+    const eye=e.target.closest('.eye'); if(eye){e.preventDefault();viewing=eye.dataset.id;applyFilter();
+      if(innerWidth<=1100)stage.scrollIntoView({behavior:'smooth'});}
+  });
+
+  // Pilih/hapus semua mengikuti kategori yang sedang dibuka
+  const setChecks=v=>{document.querySelectorAll('.print-doc-check').forEach(c=>{if(!filter||filter.includes(c.value))c.checked=v;});updatePrintSelectionCount();};
+  window.selectAllDocuments=()=>setChecks(true);
+  window.clearAllDocuments=()=>setChecks(false);
+  const render=window.renderPrintDocumentSelector;
+  window.renderPrintDocumentSelector=function(){render();
+    document.querySelectorAll('.print-doc-item').forEach((item,n)=>{
+      const id=item.querySelector('input').value, s=item.querySelector('span');
+      s.textContent=(n+1)+'. '+s.textContent.replace(/^\d+\.\s*/,'');
+      const b=el('button','eye','Lihat'); b.type='button'; b.dataset.id=id; item.append(b);
+    }); applyFilter();};
+  go('home');
+})();
+</script>
 </body>
 </html>
