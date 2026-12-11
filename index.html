@@ -678,6 +678,35 @@ body{background:var(--paper)!important;font-family:"Plus Jakarta Sans","Segoe UI
  #print-view{display:block!important;padding:0!important}.desk{display:block}#doc-stage{background:none;padding:0;overflow:visible}
  #doc-stage>.container{display:block;zoom:1}}
 </style>
+<style id="ui2-bg">
+@media screen{
+body{background:#0b1030!important}
+body::before{content:"";position:fixed;inset:-20%;z-index:-2;pointer-events:none;background:
+ radial-gradient(38% 34% at 22% 22%,rgba(76,95,255,.85),transparent 70%),
+ radial-gradient(32% 36% at 82% 18%,rgba(190,70,230,.65),transparent 70%),
+ radial-gradient(40% 38% at 76% 82%,rgba(0,190,200,.55),transparent 70%),
+ radial-gradient(30% 30% at 24% 86%,rgba(244,173,21,.40),transparent 70%),#0b1030;
+ animation:aurora 22s ease-in-out infinite alternate}
+body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+ background-image:linear-gradient(rgba(255,255,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.055) 1px,transparent 1px);
+ background-size:44px 44px;-webkit-mask-image:radial-gradient(ellipse at 60% 30%,#000,transparent 80%);mask-image:radial-gradient(ellipse at 60% 30%,#000,transparent 80%)}
+@keyframes aurora{to{transform:translate3d(5%,-4%,0) scale(1.1) rotate(5deg)}}
+#app-wrapper{background:transparent!important}
+.nav2{background:rgba(10,15,45,.62);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border-right:1px solid rgba(255,255,255,.12)}
+.dashboard-topbar{background:rgba(255,255,255,.88)!important;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-bottom:1px solid rgba(255,255,255,.4)}
+.page-title{color:#fff}.page-title small{color:#d3d9ff}
+.card,#print-view .print-selector,.tiles button{background:rgba(255,255,255,.93)!important;border:1px solid rgba(255,255,255,.7)!important;box-shadow:0 24px 60px rgba(3,6,30,.38)!important}
+.hero{background:linear-gradient(120deg,rgba(255,255,255,.18),rgba(255,255,255,.06));border:1px solid rgba(255,255,255,.25);border-bottom:6px solid var(--kunyit);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);padding:42px 36px}
+.hero h1{font-size:clamp(28px,4vw,44px);letter-spacing:-.02em}.hero p{color:#e3e7ff}
+.tiles button{transition:transform .2s}.tiles button:hover{transform:translateY(-4px)}
+#doc-stage{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.2)}
+#doc-stage>.container{box-shadow:0 20px 50px rgba(3,6,30,.45)}
+#login-screen{background:rgba(8,12,40,.25)!important}
+#login-screen .login-box{background:rgba(14,20,55,.68)!important;border:1px solid rgba(255,255,255,.18);border-radius:24px!important;-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);box-shadow:0 30px 80px rgba(0,0,0,.5)!important}
+#login-screen input{border-radius:12px}#login-screen button{border-radius:12px}
+}
+@media (prefers-reduced-motion:reduce){body::before{animation:none}}
+</style>
 </head>
 <body>
 <!-- LOGIN / REGISTRASI SEKOLAH BERBASIS FIREBASE -->
@@ -3731,6 +3760,7 @@ body{background:var(--paper)!important;font-family:"Plus Jakarta Sans","Segoe UI
   ];
   const CETAK=[
     ['all','Semua dokumen',null],
+    ['trx','Dokumen transaksi',[]],
     ['si','SI & Surat Kuasa',['doc-si','doc-kuasa','doc-sptjm','doc-daftar-upah']],
     ['plan','Perencanaan PBJ',['doc-perencanaan','doc-pembandingan','doc-negosiasi','doc-kesepakatan','doc-sp','doc-spk','doc-sk']],
     ['terima','Pemeriksaan & bayar',['doc-shp','doc-ba','doc-kuitansi','doc-bast','doc-nota','doc-pb1']],
@@ -3794,7 +3824,7 @@ body{background:var(--paper)!important;font-family:"Plus Jakarta Sans","Segoe UI
     items.map(i=>'<button data-go="'+i[0]+'">'+i[1]+'</button>').join('')+'</div></div>';
   side.innerHTML='<div class="nav2-brand"><i>BOSP</i><div>Kecamatan Majalengka<br>Tahun 2026</div></div>'+
     '<button data-go="home">🏠 Beranda</button><h6>Input data</h6>'+GROUPS.map(g=>group(g[0],g[1],g[2])).join('')+
-    '<h6>Cetak</h6>'+group('Cetak dokumen','🖨️',CETAK.map(c=>['print:'+c[0],c[1]]))+
+    '<h6>Cetak</h6>'+group('Cetak dokumen','🖨️',CETAK.filter(c=>c[0]!=='trx').map(c=>['print:'+c[0],c[1]]))+
     '<h6>Lainnya</h6><button data-go="backup">💾 Backup data</button>'+
     '<a href="https://mysptpd-bapenda.majalengkakab.go.id" target="_blank" rel="noopener noreferrer">🏛️ MySPTPD Bapenda</a>'+
     '<a href="https://bosp.kemendikdasmen.go.id/session" target="_blank" rel="noopener noreferrer">📊 Portal BOSP</a>';
@@ -3844,7 +3874,219 @@ body{background:var(--paper)!important;font-family:"Plus Jakarta Sans","Segoe UI
       s.textContent=(n+1)+'. '+s.textContent.replace(/^\d+\.\s*/,'');
       const b=el('button','eye','Lihat'); b.type='button'; b.dataset.id=id; item.append(b);
     }); applyFilter();};
+  window.UI={go,CETAK,pages,el,side};
   go('home');
+})();
+</script>
+<style>
+@media screen{
+.trx-add{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;align-items:end}
+.trx-add input,.trx-add select,#trx-paste,#trx-bulan,.trx select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--text);font-size:13px}
+.trx-add label{font-size:12px;font-weight:600;color:var(--mute)}
+.tb{border:1px solid var(--line);background:#fff;color:var(--text);border-radius:10px;padding:10px 14px;font-weight:700;font-size:12px;cursor:pointer}
+.tb.main{background:var(--indigo);border-color:var(--indigo);color:#fff}.tb.del{color:#c62828}
+.trx-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 12px;align-items:center}.trx-tabs #trx-bulan{width:auto;margin-left:auto}
+.trx{border:1px solid var(--line);border-left:5px solid var(--kunyit);border-radius:12px;padding:14px;margin-bottom:10px;background:#fff}
+.trx.ok{border-left-color:#12805c}.trx.act{outline:3px solid var(--indigo)}
+.trx-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}.trx small{color:var(--mute);font-size:12px}
+.trx b{display:block;font-size:14px;margin:3px 0}.trx .amt{font-size:16px;font-weight:800}
+.trx-miss{font-size:12px;color:#8a5a00;margin:6px 0 10px;line-height:1.6}.trx.ok .trx-miss{color:#12805c}
+.trx-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.trx .trx-act select{width:auto;padding:8px;font-size:12px}
+#trx-banner{max-width:1100px;margin:0 auto 14px;background:#fff6dc;border:1px solid #f4ad15;color:#4d3500;border-radius:12px;padding:10px 14px;font-size:13px;display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.nav2 .badge{margin-left:auto;background:var(--kunyit);color:#111c3d;border-radius:20px;padding:1px 8px;font-size:11px;font-weight:800}
+}
+@media print{#trx-banner{display:none!important}}
+</style>
+<script id="trx-js">
+(function(){
+  const {go,CETAK,pages,el,side}=window.UI, $=s=>document.querySelector(s), id$=i=>document.getElementById(i);
+  const BLN=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const FOTO=['si_foto_nota','si_foto_pb1',1,2,3,4,5,6].map(k=>typeof k==='number'?'si_foto_'+k:k);
+  const SEKOLAH=['in_kabupaten','in_nama_sekolah','in_nama_ks','in_nip_ks','in_nama_bend','in_nip_bend','in_rek_sekolah','in_alamat_sekolah','in_email_sekolah','in_telp_sekolah'];
+  const d=x=>'doc-'+x;
+  const JENIS={
+    barang:['Belanja barang/jasa',['si','perencanaan','pembandingan','negosiasi','kesepakatan','sp','spk','shp','ba','kuitansi','sk','bast','nota'].map(d)],
+    makan:['Makan & minum',['si','kuitansi','nota','hadir','penerima-manmin','notula','foto','pb1'].map(d)],
+    upah:['Upah tukang',['si','kuasa','sptjm','daftar-upah','foto'].map(d)],
+    lain:['Honor/langganan/lainnya',['si','kuitansi'].map(d)]
+  };
+  const tebak=u=>/makan|minum|konsumsi|jamuan/i.test(u)?'makan':/upah|tukang/i.test(u)?'upah':/honor|listrik|internet|langganan|koran|pajak|admin/i.test(u)?'lain':'barang';
+  const read=k=>{try{let v=JSON.parse(localStorage.getItem(k));if(typeof v==='string')v=JSON.parse(v);return v;}catch(e){return null;}};
+  const key=i=>'si_trx_'+i;
+  const activeId=()=>localStorage.getItem('si_trxaktif');
+  const get=i=>{const t=i&&read(key(i));return t&&!t.deleted?t:null;};
+  const all=()=>Object.keys(localStorage).filter(k=>/^si_trx_/.test(k)).map(read).filter(t=>t&&!t.deleted).sort((a,b)=>a.tgl.localeCompare(b.tgl)||String(a.bukti).localeCompare(String(b.bukti),'id',{numeric:true}));
+  function put(k,v){try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));return true;}catch(e){showStatus('Penyimpanan browser penuh. Backup data, lalu hapus foto/transaksi lama.',true);return false;}}
+  const tglIndo=iso=>{const[y,m,h]=iso.split('-').map(Number);return h+' '+BLN[m-1]+' '+y;};
+  const copy=o=>JSON.parse(JSON.stringify(o));
+  let applying=false, tab='belum', bulan='';
+
+  // ---- ambil & pasang isi formulir ----
+  function snap(){
+    const form={};FORM_IDS.forEach(i=>{const e=id$(i);if(e&&!SEKOLAH.includes(i))form[i]=e.value;});
+    const foto={};FOTO.forEach(k=>{const v=localStorage.getItem(k);if(v)foto[k]=v;});
+    return copy({form,pbj:id$('in_sertakan_checklist').checked,pb1:id$('in_sertakan_pb1').checked,rapbs:id$('rapbs_input').value,
+      items:belanjaItems,nextId,pemberi:pemberiKuasa,upah:upahList,peserta:pesertaList,manmin:penerimaManminList,foto});
+  }
+  const rows=(a,x)=>a&&Object.values(a).length?Object.values(a):[x];
+  function apply(s){
+    applying=true;
+    try{
+      Object.entries(s.form||{}).forEach(([i,v])=>{const e=id$(i);if(e&&!SEKOLAH.includes(i))e.value=v;});
+      FORM_IDS.filter(i=>!SEKOLAH.includes(i)&&!(i in (s.form||{}))).forEach(i=>{const e=id$(i);if(e&&e.type!=='select-one')e.value='';});
+      id$('in_sertakan_checklist').checked=s.pbj!==false;id$('in_sertakan_pb1').checked=!!s.pb1;id$('rapbs_input').value=s.rapbs||'';
+      belanjaItems=copy(Object.values(s.items||[]));nextId=s.nextId||1;currentPeriodKey=getCurrentPeriod();
+      pemberiKuasa=copy(rows(s.pemberi,{nama:'',alamat:'',nik:''}));
+      upahList=copy(rows(s.upah,{nama:'',jabatan:'Tukang/Pekerja',nik:'',rek:'',kotor:0,pajak:0}));
+      pesertaList=copy(rows(s.peserta,{nama:'',jabatan:''}));
+      penerimaManminList=copy(rows(s.manmin,{nomor:'1',nama:'',nominal:0,tandaTangan:'',keterangan:''}));
+      FOTO.forEach(k=>{const p=id$(k.replace('si_foto_',/\d$/.test(k)?'prev_foto_':'prev_'));if(p){p.removeAttribute('src');p.style.display='none';}
+        const v=(s.foto||{})[k];if(v)put(k,v);else localStorage.removeItem(k);});
+      renderEditorRows();renderPemberiRows();renderUpahRows();renderPesertaRows();renderPenerimaManminRows();loadFotoPreviews();
+      saveKuasaData();savePenerimaManmin();autoSave();
+    }finally{applying=false;}
+    updateSurat();
+  }
+  function capture(){
+    if(applying)return;const t=get(activeId());if(!t)return;
+    const now=snap();if(JSON.stringify(now)!==JSON.stringify(t.data)){t.data=now;put(key(t.id),t);}
+  }
+
+  // ---- kelengkapan ----
+  function kurang(t){
+    const s=t.data,f=s.form||{},m=[],isi=i=>String(f[i]||'').trim(),foto=s.foto||{},ada=(a,fn)=>Object.values(a||{}).some(fn);
+    const total=Object.values(s.items||[]).filter(i=>i.checked).reduce((a,i)=>a+(+i.jumlah||0),0);
+    if(!t.bukti)m.push('nomor bukti');
+    if(total!==t.jumlah)m.push('total rincian belanja belum sama dengan BKU');
+    if(t.jenis!=='upah'&&!isi('in_nama_penjual'))m.push('nama penjual/penerima');
+    if(t.jenis==='barang'){if(!isi('in_nik_penjual'))m.push('NIK penjual');if(!isi('in_alamat_penjual'))m.push('alamat toko');}
+    if((t.jenis==='barang'||t.jenis==='makan')&&!foto.si_foto_nota)m.push('foto nota');
+    if(t.jenis==='makan'){if(!ada(s.manmin,p=>p.nama))m.push('penerima makan/minum');if(!ada(s.peserta,p=>p.nama))m.push('peserta rapat');}
+    if(t.jenis==='upah'){if(!isi('in_nama_kuasa2'))m.push('penerima kuasa');if(!isi('in_nik_kuasa2'))m.push('NIK penerima kuasa');if(!ada(s.upah,u=>u.nama&&+u.kotor>0))m.push('daftar upah');}
+    if((t.jenis==='makan'||t.jenis==='upah')&&!foto.si_foto_1)m.push('foto dokumentasi');
+    return m;
+  }
+  const lengkap=t=>t.manual||!kurang(t).length;
+
+  // ---- tambah, buka, tutup, hapus ----
+  function baru(tgl,bukti,uraian,jumlah,jenis){
+    const base=read('si_trxumum')||snap(), form=Object.assign({},base.form);
+    ['in_nama_penjual','in_nik_penjual','in_alamat_penjual','in_telp_penjual','in_rek_penjual','in_terbilang','in_nama_kuasa2','in_alamat_kuasa2','in_nik_kuasa2','in_telp_kuasa2','in_no_pb1','in_pb1_jumlah',
+     'in_foto_cap_1','in_foto_cap_2','in_foto_cap_3','in_foto_cap_4','in_foto_cap_5','in_foto_cap_6'].forEach(i=>form[i]='');
+    const [y,m]=tgl.split('-').map(Number);
+    Object.assign(form,{in_bulan:BLN[m-1],in_tahun:String(y),in_tgl:tglIndo(tgl),in_tgl_terima:tglIndo(tgl),
+      in_hari:new Date(tgl+'T12:00').toLocaleDateString('id-ID',{weekday:'long'}),in_catatan:uraian,in_nama_pekerjaan:uraian,in_no_invoice:bukti});
+    const i=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    return put(key(i),{id:i,tgl,bukti,uraian,jumlah,jenis,data:{form,pbj:jenis==='barang',pb1:jenis==='makan',
+      items:[{id:1,nama:uraian,ket:uraian,jumlah,ppn:0,pph:0,rekId:1,checked:true}],nextId:2,peserta:base.peserta,foto:{}}});
+  }
+  function buka(i,lanjut){
+    const t=get(i);if(!t)return;
+    if(activeId()!==i){
+      if(get(activeId()))capture();else put('si_trxumum',snap());
+      put('si_trxaktif',i);apply(t.data);
+    }
+    if(lanjut)go(lanjut);render();
+  }
+  function tutup(){
+    capture();localStorage.removeItem('si_trxaktif');const u=read('si_trxumum');if(u)apply(u);render();
+  }
+  function hapus(i){
+    const t=get(i);if(!t||!confirm('Hapus transaksi "'+t.uraian+'" beserta isian dan fotonya?'))return;
+    if(activeId()===i)tutup();
+    put(key(i),{id:i,deleted:true});render();
+  }
+
+  // ---- tampilan ----
+  const page=el('section','page');page.dataset.page='transaksi';
+  page.innerHTML='<h2 class="page-title">Transaksi pembelanjaan<small>Masukkan sesuai BKU, lalu lengkapi dokumen tiap transaksi</small></h2><div class="card">'+
+    '<div class="trx-add"><label>Tanggal<input type="date" id="t-tgl"></label><label>No. bukti<input id="t-bukti" placeholder="BPU01"></label>'+
+    '<label>Uraian sesuai BKU<input id="t-uraian"></label><label>Jumlah (Rp)<input type="number" min="1" id="t-jml"></label>'+
+    '<label>Jenis<select id="t-jenis">'+Object.entries(JENIS).map(([k,v])=>'<option value="'+k+'">'+v[0]+'</option>').join('')+'</select></label>'+
+    '<button type="button" class="tb main" data-t="add">+ Tambah transaksi</button></div>'+
+    '<details style="margin-top:14px"><summary>Tempel banyak transaksi dari BKU (Excel)</summary><p style="font-size:12px;color:var(--mute)">Salin 4 kolom berurutan: Tanggal, No. bukti, Uraian, Pengeluaran. Contoh: 14/01/2026 | BPU01 | Belanja ATK | 91100</p>'+
+    '<textarea id="trx-paste" rows="5"></textarea><button type="button" class="tb main" data-t="paste">Tambahkan semua</button></details>'+
+    '<div class="trx-tabs"><button type="button" class="tb" data-t="tab" data-v="belum"></button><button type="button" class="tb" data-t="tab" data-v="sudah"></button><select id="trx-bulan" aria-label="Saring bulan"></select></div><div id="trx-list"></div></div>';
+  $('#editor-panel').append(page);pages.transaksi=page;
+  const banner=el('div');banner.id='trx-banner';$('#editor-panel').prepend(banner);
+  const nav=el('button',null,'🧾 Transaksi BKU <span class="badge"></span>');nav.dataset.go='transaksi';
+  side.querySelector('h6').after(nav);
+
+  function render(){
+    const list=all(),belum=list.filter(t=>!lengkap(t)),act=get(activeId());
+    nav.querySelector('.badge').textContent=belum.length;
+    page.querySelector('[data-v=belum]').textContent='Belum dilengkapi ('+belum.length+')';
+    page.querySelector('[data-v=sudah]').textContent='Sudah lengkap ('+(list.length-belum.length)+')';
+    page.querySelectorAll('[data-t=tab]').forEach(b=>b.classList.toggle('main',b.dataset.v===tab));
+    const bulans=[...new Set(list.map(t=>t.tgl.slice(0,7)))];if(!bulans.includes(bulan))bulan='';
+    id$('trx-bulan').innerHTML='<option value="">Semua bulan</option>'+bulans.map(b=>'<option value="'+b+'"'+(b===bulan?' selected':'')+'>'+BLN[+b.slice(5)-1]+' '+b.slice(0,4)+'</option>').join('');
+    const show=list.filter(t=>lengkap(t)===(tab==='sudah')&&(!bulan||t.tgl.startsWith(bulan)));
+    id$('trx-list').innerHTML=show.map(t=>{const ok=lengkap(t),m=kurang(t);
+      return '<div class="trx'+(ok?' ok':'')+(act&&act.id===t.id?' act':'')+'" data-id="'+esc(t.id)+'"><div class="trx-top"><div><small>'+tglIndo(t.tgl)+', '+esc(t.bukti||'tanpa nomor')+'</small><b>'+esc(t.uraian)+'</b></div><div class="amt">'+fmtRupiah(t.jumlah)+'</div></div>'+
+      '<div class="trx-miss">'+(ok?'✓ Lengkap'+(t.manual&&m.length?' (ditandai manual)':''):'Belum: '+m.join(', '))+'</div><div class="trx-act">'+
+      '<select aria-label="Jenis transaksi">'+Object.entries(JENIS).map(([k,v])=>'<option value="'+k+'"'+(k===t.jenis?' selected':'')+'>'+v[0]+'</option>').join('')+'</select>'+
+      '<button type="button" class="tb main" data-t="isi">'+(ok?'Ubah isian':'Lengkapi dokumen')+'</button><button type="button" class="tb" data-t="cetak">Cetak dokumen</button>'+
+      (ok?(t.manual?'<button type="button" class="tb" data-t="manual">Batalkan tanda lengkap</button>':''):'<button type="button" class="tb" data-t="manual">Tandai lengkap</button>')+
+      '<button type="button" class="tb del" data-t="hapus">Hapus</button></div></div>';}).join('')||
+      '<p style="color:var(--mute);font-size:13px">'+(list.length?'Tidak ada transaksi di daftar ini.':'Belum ada transaksi. Tambahkan dari BKU di formulir atas.')+'</p>';
+    banner.innerHTML=act?'<span>Sedang mengisi: <b>'+esc(act.bukti)+' '+esc(act.uraian)+'</b> ('+(lengkap(act)?'lengkap':'belum: '+kurang(act).join(', '))+')</span><span><button type="button" class="tb" data-go="transaksi">Daftar transaksi</button> <button type="button" class="tb" data-t="tutup">Tutup</button></span>'
+      :'<span>Belum memilih transaksi. Isian di sini masuk ke draf umum.</span><button type="button" class="tb" data-go="transaksi">Pilih transaksi</button>';
+    $('#print-view .page-title small').textContent=act?'Dokumen transaksi: '+act.bukti+' '+act.uraian:'Draf umum. Pilih transaksi untuk mencetak dokumennya.';
+  }
+  function tanggal(x){
+    x=x.trim();let m=x.match(/^(\d{4})-(\d\d?)-(\d\d?)$/),y,b,h;
+    if(m)[,y,b,h]=m;
+    else if(m=x.match(/^(\d\d?)[\/.-](\d\d?)[\/.-](\d{4})$/))[,h,b,y]=m;
+    else if(m=x.match(/^(\d\d?)[ -]([A-Za-z]{3})[a-z]*[ -](\d{4})$/)){h=m[1];y=m[3];b=BLN.findIndex(n=>n.toLowerCase().startsWith(m[2].toLowerCase()))+1;}
+    else return null;
+    const dt=new Date(+y,b-1,+h);
+    return dt.getMonth()===b-1&&dt.getDate()===+h?y+'-'+String(b).padStart(2,'0')+'-'+String(h).padStart(2,'0'):null;
+  }
+  $('#app-wrapper').addEventListener('click',e=>{
+    if(e.target.closest('[data-go]')){setTimeout(render);return;}
+    const b=e.target.closest('[data-t]');if(!b)return;
+    const a=b.dataset.t,i=b.closest('.trx')?.dataset.id;
+    if(a==='tab'){tab=b.dataset.v;render();}
+    if(a==='tutup')tutup();
+    if(a==='hapus')hapus(i);
+    if(a==='isi')buka(i,{barang:'penjual',makan:'penjual',upah:'kuasa',lain:'penjual'}[get(i).jenis]);
+    if(a==='cetak'){buka(i);const docs=JENIS[get(i).jenis][1];CETAK.find(c=>c[0]==='trx')[2]=docs;
+      document.querySelectorAll('.print-doc-check').forEach(c=>c.checked=docs.includes(c.value));updatePrintSelectionCount();go('print:trx');render();}
+    if(a==='manual'){capture();const t=get(i);t.manual=!t.manual;put(key(i),t);render();}
+    if(a==='add'){
+      const v=x=>id$(x).value.trim(),jml=Math.round(+v('t-jml'));
+      if(!v('t-tgl')||!v('t-uraian')||!(jml>0)){showStatus('Isi tanggal, uraian, dan jumlah.',true);return;}
+      if(baru(v('t-tgl'),v('t-bukti'),v('t-uraian'),jml,v('t-jenis'))){['t-bukti','t-uraian','t-jml'].forEach(x=>id$(x).value='');tab='belum';bulan='';render();}
+    }
+    if(a==='paste'){
+      const gagal=[];let n=0;
+      id$('trx-paste').value.split('\n').filter(l=>l.trim()).forEach(l=>{
+        const c=l.split(l.includes('\t')?'\t':'|').map(x=>x.trim());
+        const tg=c.length===4&&tanggal(c[0]),jml=c.length===4?+c[3].replace(/Rp|\s|\./gi,'').replace(/,(\d\d|-)$/,''):0;
+        if(tg&&c[2]&&jml>0&&baru(tg,c[1],c[2],jml,tebak(c[2])))n++;else gagal.push(l);
+      });
+      id$('trx-paste').value=gagal.join('\n');tab='belum';bulan='';render();
+      showStatus(n+' transaksi ditambahkan.'+(gagal.length?' '+gagal.length+' baris tidak terbaca (masih di kotak).':' Periksa jenis tiap transaksi.'),gagal.length>0);
+    }
+  });
+  page.addEventListener('change',e=>{
+    if(e.target.id==='trx-bulan'){bulan=e.target.value;render();return;}
+    const c=e.target.closest('.trx');if(!c)return;
+    capture();const t=get(c.dataset.id);t.jenis=e.target.value;t.manual=false;t.data.pbj=t.jenis==='barang';put(key(t.id),t);
+    if(activeId()===t.id)apply(t.data);render();
+  });
+  id$('t-uraian').addEventListener('input',e=>id$('t-jenis').value=tebak(e.target.value));
+
+  // ---- sambungkan ke fungsi lama ----
+  let timer;
+  const oUpdate=window.updateSurat;
+  window.updateSurat=function(){oUpdate();if(!applying){capture();clearTimeout(timer);timer=setTimeout(render,300);}};
+  const oSave=window.saveBelanjaLocal;
+  window.saveBelanjaLocal=function(p){if(get(activeId())){isDirty=false;return;}oSave(p);};
+  const oChange=window.changePeriod;
+  window.changePeriod=function(){if(get(activeId())){currentPeriodKey=getCurrentPeriod();updateSurat();}else oChange();};
+  const oInit=window.initApp;
+  window.initApp=function(){applying=true;try{oInit();}finally{applying=false;}const t=get(activeId());if(t)apply(t.data);render();go('transaksi');};
 })();
 </script>
 </body>
