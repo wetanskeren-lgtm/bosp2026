@@ -965,6 +965,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         <div id="penerima-manmin-inputs"></div>
         <button class="btn btn-green btn-small" onclick="addPenerimaManmin()" style="margin-top:6px;">+ Tambah Penerima MAN/MIN</button>
 
+        <div class="form-section-title">5D. PENERIMA HONOR</div>
+        <div style="font-size:12px; margin-bottom:8px;">Honor = Volume × Satuan. Pajak = Honor × PPh 21 (%). Isi tarif PPh sesuai status penerima.</div>
+        <div class="scroll-x"><div id="honor-inputs"></div></div>
+        <button type="button" class="btn btn-green btn-small" onclick="addHonor()">+ Tambah Penerima Honor</button>
+        <div id="honor-total" style="font-weight:700; margin-top:8px;"></div>
+
         <div class="form-section-title">6. CATATAN & TERBILANG</div>
         <div class="form-grid">
             <div class="input-group"><label>Catatan:</label><input type="text" id="in_catatan" value="Belanja Kebutuhan Sekolah (Bulanan)" oninput="autoSave()"></div>
@@ -1293,6 +1299,29 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
                 Bendahara BOSP<br><br><br><br><br>
                 <b><u><span class="out_nama_bend_ttd_class"></span></u></b><br>NIP. <span class="out_nip_bend_ttd_class"></span>
             </div>
+        </div>
+    </div>
+
+    <div class="page-break"></div>
+    <div id="doc-honor" class="container">
+        <div class="doc-toolbar no-print"><button class="btn btn-blue btn-small" onclick="printDocument('doc-honor')">🖨️ Cetak Dokumen Ini</button></div>
+        <div class="kuasa-title" style="font-size:12pt;">DAFTAR TANDA TERIMA HONORARIUM KEGIATAN</div>
+        <div class="kuasa-subtitle" id="honor_kegiatan"></div>
+        <div class="kuasa-subtitle2">SUMBER DANA BOSP REGULER TAHUN ANGGARAN <span class="out_tahun_class"></span></div>
+        <table class="table-meta" style="font-size:10pt; margin:12px 0 4px;">
+            <tr><td width="130">Nama Sekolah</td><td>: <span class="out_nama_sekolah_class"></span></td></tr>
+            <tr><td>Alamat</td><td>: <span class="out_alamat_sekolah_class"></span></td></tr>
+            <tr><td>Kabupaten</td><td>: <span class="out_kab_lower_class"></span></td></tr>
+        </table>
+        <div style="text-align:right; font-size:10pt;">Nomor : <span id="honor_nomor"></span></div>
+        <table class="data-table" style="font-size:8.5pt;">
+            <thead><tr><th width="24">No</th><th>Nama</th><th>Jabatan</th><th>Volume</th><th>Satuan (Rp)</th><th>Honor (Rp)</th><th>PPh 21</th><th>Pajak (Rp)</th><th>Diterima (Rp)</th><th width="90">Tanda Tangan</th></tr></thead>
+            <tbody id="out_tabel_honor"></tbody>
+            <tfoot><tr style="font-weight:bold; background:#f9f9f9;"><td colspan="5">JUMLAH</td><td id="honor_tot_kotor"></td><td></td><td id="honor_tot_pajak"></td><td id="honor_tot_terima"></td><td></td></tr></tfoot>
+        </table>
+        <div class="sig-container" style="margin-top:40px;">
+            <div class="sig-box" style="width:42%;">Setuju Bayar,<br>Kepala Sekolah<br><br><br><br><br><b><u><span class="out_nama_ks_ttd_class"></span></u></b><br>NIP. <span class="out_nip_ks_ttd_class"></span></div>
+            <div class="sig-box" style="width:42%;"><span class="out_kab_lower_class"></span>, <span id="honor_tgl"></span><br>Lunas Bayar,<br>Bendahara BOSP<br><br><br><br><br><b><u><span class="out_nama_bend_ttd_class"></span></u></b><br>NIP. <span class="out_nip_bend_ttd_class"></span></div>
         </div>
     </div>
 
@@ -2413,7 +2442,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
             localStorage.removeItem('si_belanja_periode');
             localStorage.removeItem('si_rapbs_rekening');
             localStorage.removeItem('si_logo_data');
-            ['si_kuasa_data','si_peserta_data','si_foto_nota','si_foto_pb1','si_foto_1','si_foto_2','si_foto_3','si_foto_4','si_foto_5','si_foto_6'].forEach(function(k){ localStorage.removeItem(k); });
+            ['si_kuasa_data','si_honor_data','si_peserta_data','si_foto_nota','si_foto_pb1','si_foto_1','si_foto_2','si_foto_3','si_foto_4','si_foto_5','si_foto_6'].forEach(function(k){ localStorage.removeItem(k); });
             location.reload();
         }
     }
@@ -3553,6 +3582,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         ['doc-kuasa', '2. Surat Kuasa'],
         ['doc-sptjm', '3. Surat Pernyataan Tanggung Jawab Mutlak (SPTJM)'],
         ['doc-daftar-upah', '4. Daftar Penerimaan Upah Kerja Tukang'],
+        ['doc-honor', 'Daftar Tanda Terima Honorarium'],
         ['doc-perencanaan', '5. Dokumen Perencanaan'],
         ['doc-pembandingan', '6. Dokumen Hasil Pembandingan'],
         ['doc-negosiasi', '7. Dokumen Hasil Negosiasi'],
@@ -3755,13 +3785,13 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   const GROUPS=[
     ['Data sekolah','🏫',[['identitas','Identitas & pejabat','0.','Sekolah, kepala sekolah, bendahara'],['surat','Surat & logo','1.','Logo, nomor dan tanggal surat']]],
     ['Keuangan','💰',[['rekening','Data rekening','2.','Master rekening penerima'],['belanja','Rincian belanja','3.','Paste dan ceklis belanja per bulan']]],
-    ['Pihak terkait','👥',[['penjual','Penjual','5.','Penjual atau penerima kuasa'],['kuasa','Surat kuasa & upah','5A.','Pemberi kuasa dan daftar upah'],['rapat','Peserta rapat','5B.','Acara, notula, dan peserta'],['manmin','Penerima MAN/MIN','5C.','Daftar penerima makan minum']]],
+    ['Pihak terkait','👥',[['penjual','Penjual','5.','Penjual atau penerima kuasa'],['kuasa','Surat kuasa & upah','5A.','Pemberi kuasa dan daftar upah'],['rapat','Peserta rapat','5B.','Acara, notula, dan peserta'],['manmin','Penerima MAN/MIN','5C.','Daftar penerima makan minum'],['honor','Penerima honor','5D.','Daftar tanda terima honor kegiatan']]],
     ['Dokumen PBJ','📑',[['pbj','Data PBJ','7.','Penyedia dan nomor dokumen'],['catatan','Catatan & terbilang','6.','Catatan pada dokumen'],['foto','Foto pendukung','7B.','Nota, PB1, dan dokumentasi']]]
   ];
   const CETAK=[
     ['all','Semua dokumen',null],
     ['trx','Dokumen transaksi',[]],
-    ['si','SI & Surat Kuasa',['doc-si','doc-kuasa','doc-sptjm','doc-daftar-upah']],
+    ['si','SI & Surat Kuasa',['doc-si','doc-kuasa','doc-sptjm','doc-daftar-upah','doc-honor']],
     ['plan','Perencanaan PBJ',['doc-perencanaan','doc-pembandingan','doc-negosiasi','doc-kesepakatan','doc-sp','doc-spk','doc-sk']],
     ['terima','Pemeriksaan & bayar',['doc-shp','doc-ba','doc-kuitansi','doc-bast','doc-nota','doc-pb1']],
     ['lampiran','Lampiran rapat & foto',['doc-hadir','doc-penerima-manmin','doc-notula','doc-foto']]
@@ -3905,6 +3935,38 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 }
 @media print{#trx-banner{display:none!important}}
 </style>
+<script id="honor-js">
+let honorList=[];
+const honorKosong=()=>({nama:'',jabatan:'',volume:1,unit:'OK',satuan:0,pph:0});
+const honorHitung=h=>{const kotor=Math.round((+h.volume||0)*(+h.satuan||0)),pajak=Math.round(kotor*(+h.pph||0)/100);return {kotor,pajak,terima:kotor-pajak};};
+const honorJumlah=list=>Object.values(list||{}).reduce((a,h)=>{const x=honorHitung(h);a.kotor+=x.kotor;a.pajak+=x.pajak;a.terima+=x.terima;return a;},{kotor:0,pajak:0,terima:0});
+function saveHonor(){localStorage.setItem('si_honor_data',JSON.stringify(honorList));}
+function loadHonor(){let v=null;try{v=JSON.parse(localStorage.getItem('si_honor_data'));}catch(e){}honorList=v&&Object.values(v).length?Object.values(v):[honorKosong()];renderHonorRows();}
+function renderHonorRows(){
+  const kol=[['nama','Nama','text'],['jabatan','Jabatan','text'],['volume','Volume','number'],['unit','Satuan vol.','text'],['satuan','Satuan (Rp)','number'],['pph','PPh 21 (%)','number']];
+  const grid='display:grid;grid-template-columns:2fr 1.5fr .7fr .8fr 1.1fr .8fr auto;gap:6px;margin-bottom:6px;min-width:640px;align-items:center';
+  document.getElementById('honor-inputs').innerHTML='<div style="'+grid+';font-size:11px;font-weight:700">'+kol.map(k=>'<span>'+k[1]+'</span>').join('')+'<span></span></div>'+
+    honorList.map((h,i)=>'<div style="'+grid+'">'+kol.map(k=>'<input type="'+k[2]+'"'+(k[2]==='number'?' min="0" step="any"':'')+' aria-label="'+k[1]+'" style="width:100%;min-width:0;padding:7px" value="'+esc(h[k[0]])+'" oninput="setHonor('+i+',\''+k[0]+'\',this.value)">').join('')+
+    '<button type="button" class="btn btn-red btn-small" onclick="delHonor('+i+')">Hapus</button></div>').join('');
+}
+function setHonor(i,k,v){honorList[i][k]=['volume','satuan','pph'].includes(k)?+v||0:v;saveHonor();updateSurat();}
+function addHonor(){honorList.push(honorKosong());saveHonor();renderHonorRows();updateSurat();}
+function delHonor(i){honorList.splice(i,1);if(!honorList.length)honorList.push(honorKosong());saveHonor();renderHonorRows();updateSurat();}
+function isiDokumenHonor(){
+  const v=i=>document.getElementById(i).value,set=(i,t)=>document.getElementById(i).textContent=t;
+  document.getElementById('out_tabel_honor').innerHTML=honorList.filter(h=>h.nama).map((h,n)=>{const x=honorHitung(h);
+    return '<tr><td>'+(n+1)+'</td><td style="text-align:left">'+esc(h.nama)+'</td><td>'+esc(h.jabatan)+'</td><td>'+esc(h.volume)+' '+esc(h.unit)+'</td><td>'+fmtNumber(+h.satuan||0)+'</td><td>'+fmtNumber(x.kotor)+'</td><td>'+esc(h.pph)+'%</td><td>'+fmtNumber(x.pajak)+'</td><td>'+fmtNumber(x.terima)+'</td><td style="height:34px;text-align:left">'+(n+1)+'.</td></tr>';}).join('');
+  const t=honorJumlah(honorList.filter(h=>h.nama));
+  set('honor_tot_kotor',fmtNumber(t.kotor));set('honor_tot_pajak',fmtNumber(t.pajak));set('honor_tot_terima',fmtNumber(t.terima));
+  set('honor_kegiatan',v('in_nama_pekerjaan').toUpperCase());set('honor_nomor',v('in_no_invoice')||'........');set('honor_tgl',v('in_tgl'));
+  set('honor-total','Total honor '+fmtRupiah(t.kotor)+', pajak '+fmtRupiah(t.pajak)+', diterima '+fmtRupiah(t.terima));
+}
+(function(){
+  const u=window.updateSurat;window.updateSurat=function(){u();isiDokumenHonor();};
+  const i=window.initApp;window.initApp=function(){loadHonor();i();isiDokumenHonor();};
+  loadHonor();
+})();
+</script>
 <script id="trx-js">
 (function(){
   const {go,CETAK,pages,el,side}=window.UI, $=s=>document.querySelector(s), id$=i=>document.getElementById(i);
@@ -3916,14 +3978,19 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     barang:['Belanja barang/jasa',['si','perencanaan','pembandingan','negosiasi','kesepakatan','sp','spk','shp','ba','kuitansi','sk','bast','nota'].map(d)],
     makan:['Makan & minum',['si','kuitansi','nota','hadir','penerima-manmin','notula','foto','pb1'].map(d)],
     upah:['Upah tukang',['si','kuasa','sptjm','daftar-upah','foto'].map(d)],
-    lain:['Honor/langganan/lainnya',['si','kuitansi'].map(d)]
+    atk:['Pembelian ATK',['si','perencanaan','pembandingan','negosiasi','kesepakatan','sp','spk','shp','ba','kuitansi','sk','bast','nota'].map(d)],
+    honor:['Honor kegiatan',['si','kuitansi','honor','hadir','foto'].map(d)],
+    modal:['Modal barang',['si','perencanaan','pembandingan','negosiasi','kesepakatan','sp','spk','shp','ba','kuitansi','sk','bast','nota','foto'].map(d)],
+    lain:['Langganan/lainnya',['si','kuitansi'].map(d)]
   };
-  const tebak=u=>/makan|minum|konsumsi|jamuan/i.test(u)?'makan':/upah|tukang/i.test(u)?'upah':/honor|listrik|internet|langganan|koran|pajak|admin/i.test(u)?'lain':'barang';
+  const tebak=u=>/makan|minum|konsumsi|jamuan/i.test(u)?'makan':/upah|tukang/i.test(u)?'upah':/honor/i.test(u)?'honor':/modal/i.test(u)?'modal':/\batk\b|alat tulis|kertas|amplop|pulpen|spidol|tinta/i.test(u)?'atk':/listrik|internet|langganan|koran|pajak|admin/i.test(u)?'lain':'barang';
+  const pbjJenis=j=>['barang','atk','modal'].includes(j);
   const read=k=>{try{let v=JSON.parse(localStorage.getItem(k));if(typeof v==='string')v=JSON.parse(v);return v;}catch(e){return null;}};
   const key=i=>'si_trx_'+i;
   const activeId=()=>localStorage.getItem('si_trxaktif');
-  const get=i=>{const t=i&&read(key(i));return t&&!t.deleted?t:null;};
-  const all=()=>Object.keys(localStorage).filter(k=>/^si_trx_/.test(k)).map(read).filter(t=>t&&!t.deleted).sort((a,b)=>a.tgl.localeCompare(b.tgl)||String(a.bukti).localeCompare(String(b.bukti),'id',{numeric:true}));
+  const norm=t=>{if(t&&!t.deleted&&!JENIS[t.jenis])t.jenis='lain';return t;};
+  const get=i=>{const t=i&&norm(read(key(i)));return t&&!t.deleted?t:null;};
+  const all=()=>Object.keys(localStorage).filter(k=>/^si_trx_/.test(k)).map(k=>norm(read(k))).filter(t=>t&&!t.deleted).sort((a,b)=>a.tgl.localeCompare(b.tgl)||String(a.bukti).localeCompare(String(b.bukti),'id',{numeric:true}));
   function put(k,v){try{localStorage.setItem(k,typeof v==='string'?v:JSON.stringify(v));return true;}catch(e){showStatus('Penyimpanan browser penuh. Backup data, lalu hapus foto/transaksi lama.',true);return false;}}
   const tglIndo=iso=>{const[y,m,h]=iso.split('-').map(Number);return h+' '+BLN[m-1]+' '+y;};
   const copy=o=>JSON.parse(JSON.stringify(o));
@@ -3998,7 +4065,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     const form={};FORM_IDS.forEach(i=>{const e=id$(i);if(e&&!SEKOLAH.includes(i))form[i]=e.value;});
     const foto={};FOTO.forEach(k=>{const v=localStorage.getItem(k);if(v)foto[k]=v;});
     return copy({form,pbj:id$('in_sertakan_checklist').checked,pb1:id$('in_sertakan_pb1').checked,rapbs:id$('rapbs_input').value,
-      items:belanjaItems,nextId,pemberi:pemberiKuasa,upah:upahList,peserta:pesertaList,manmin:penerimaManminList,foto});
+      items:belanjaItems,nextId,pemberi:pemberiKuasa,upah:upahList,peserta:pesertaList,manmin:penerimaManminList,honor:honorList,foto});
   }
   const rows=(a,x)=>a&&Object.values(a).length?Object.values(a):[x];
   function apply(s){
@@ -4012,6 +4079,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       upahList=copy(rows(s.upah,{nama:'',jabatan:'Tukang/Pekerja',nik:'',rek:'',kotor:0,pajak:0}));
       pesertaList=copy(rows(s.peserta,{nama:'',jabatan:''}));
       penerimaManminList=copy(rows(s.manmin,{nomor:'1',nama:'',nominal:0,tandaTangan:'',keterangan:''}));
+      honorList=copy(rows(s.honor,honorKosong()));renderHonorRows();saveHonor();
       FOTO.forEach(k=>{const p=id$(k.replace('si_foto_',/\d$/.test(k)?'prev_foto_':'prev_'));if(p){p.removeAttribute('src');p.style.display='none';}
         const v=(s.foto||{})[k];if(v)put(k,v);else localStorage.removeItem(k);});
       renderEditorRows();renderPemberiRows();renderUpahRows();renderPesertaRows();renderPenerimaManminRows();loadFotoPreviews();
@@ -4031,11 +4099,15 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     if(!t.bukti)m.push('nomor bukti');
     if(total!==t.jumlah)m.push('total rincian belanja belum sama dengan nilai transaksi');
     if(t.jenis!=='upah'&&!isi('in_nama_penjual'))m.push('nama penjual/penerima');
-    if(t.jenis==='barang'){if(!isi('in_nik_penjual'))m.push('NIK penjual');if(!isi('in_alamat_penjual'))m.push('alamat toko');}
-    if((t.jenis==='barang'||t.jenis==='makan')&&!foto.si_foto_nota)m.push('foto nota');
+    if(pbjJenis(t.jenis)){if(!isi('in_nik_penjual'))m.push('NIK penjual');if(!isi('in_alamat_penjual'))m.push('alamat toko');}
+    if((pbjJenis(t.jenis)||t.jenis==='makan')&&!foto.si_foto_nota)m.push('foto nota');
     if(t.jenis==='makan'){if(!ada(s.manmin,p=>p.nama))m.push('penerima makan/minum');if(!ada(s.peserta,p=>p.nama))m.push('peserta rapat');}
+    if(t.jenis==='honor'){const h=Object.values(s.honor||{}).filter(x=>x.nama),j=honorJumlah(h);
+      if(!h.length)m.push('daftar penerima honor');
+      else{if(j.kotor!==t.jumlah)m.push('total daftar honor belum sama dengan nilai transaksi');
+        if(j.pajak!==Object.values(s.items||[]).reduce((a,i)=>a+(+i.pph||0),0))m.push('pajak daftar honor belum sama dengan PPH di Rincian Belanja');}}
     if(t.jenis==='upah'){if(!isi('in_nama_kuasa2'))m.push('penerima kuasa');if(!isi('in_nik_kuasa2'))m.push('NIK penerima kuasa');if(!ada(s.upah,u=>u.nama&&+u.kotor>0))m.push('daftar upah');}
-    if((t.jenis==='makan'||t.jenis==='upah')&&!foto.si_foto_1)m.push('foto dokumentasi');
+    if(['makan','upah','modal'].includes(t.jenis)&&!foto.si_foto_1)m.push('foto dokumentasi');
     return m;
   }
   const lengkap=t=>t.manual||!kurang(t).length;
@@ -4050,7 +4122,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       in_hari:new Date(tgl+'T12:00').toLocaleDateString('id-ID',{weekday:'long'}),in_catatan:uraian,in_nama_pekerjaan:uraian,in_no_invoice:bukti});
     const i=uid(),refs=items.map(x=>({uid:x.uid,nama:x.nama,jumlah:+x.jumlah||0,ppn:x.ppn||0,pph:x.pph||0,rekId:x.rekId,ket:x.ket||x.nama}));
     return put(key(i),{id:i,tgl,bukti,uraian,jenis,jumlah:refs.reduce((a,r)=>a+r.jumlah,0),src:{periode,items:refs},
-      data:{form,pbj:jenis==='barang',pb1:jenis==='makan',items:refs.map((r,n)=>Object.assign({},r,{id:n+1,checked:true})),nextId:refs.length+1,peserta:base.peserta,foto:{}}});
+      data:{form,pbj:pbjJenis(jenis),pb1:jenis==='makan',items:refs.map((r,n)=>Object.assign({},r,{id:n+1,checked:true})),nextId:refs.length+1,peserta:base.peserta,foto:{}}});
   }
   function buka(i,lanjut){
     if(activeId()!==i)sync();
@@ -4135,7 +4207,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     if(a==='tab'){tab=b.dataset.v;render();}
     if(a==='tutup')tutup();
     if(a==='hapus')hapus(i);
-    if(a==='isi')buka(i,{barang:'penjual',makan:'penjual',upah:'kuasa',lain:'penjual'}[get(i).jenis]);
+    if(a==='isi')buka(i,({upah:'kuasa',honor:'honor'})[get(i).jenis]||'penjual');
     if(a==='cetak'){buka(i);const docs=JENIS[get(i).jenis][1];CETAK.find(c=>c[0]==='trx')[2]=docs;
       document.querySelectorAll('.print-doc-check').forEach(c=>c.checked=docs.includes(c.value));updatePrintSelectionCount();go('print:trx');render();}
     if(a==='manual'){capture();const t=get(i);t.manual=!t.manual;put(key(i),t);render();}
@@ -4154,7 +4226,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     if(e.target.id==='trx-bulan'){bulan=e.target.value;render();return;}
     if(e.target.dataset.pick){const u=e.target.dataset.pick;e.target.checked?pilih.add(u):pilih.delete(u);isiForm();return;}
     const c=e.target.closest('.trx');if(!c)return;
-    capture();const t=get(c.dataset.id);t.jenis=e.target.value;t.manual=false;t.data.pbj=t.jenis==='barang';put(key(t.id),t);
+    capture();const t=get(c.dataset.id);t.jenis=e.target.value;t.manual=false;t.data.pbj=pbjJenis(t.jenis);put(key(t.id),t);
     if(activeId()===t.id)apply(t.data);render();
   });
   id$('t-uraian').addEventListener('input',e=>id$('t-jenis').value=tebak(e.target.value));
