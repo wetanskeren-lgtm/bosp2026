@@ -909,7 +909,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
             </div>
         </div>
         <div class="input-group">
-            <label>Paste Rincian Belanja (format: Nama | Jumlah) — langsung tersimpan ke bulan aktif:</label>
+            <label>Paste Rincian Belanja (format: Nama | Jumlah, atau Nama | Volume | Satuan | Harga Satuan) — langsung tersimpan ke bulan aktif:</label>
             <textarea id="rapbs_input" placeholder="Contoh:&#10;ATK Penggandaan | 91100&#10;Jamuan Makan Pramuka | 165000&#10;&#10;Copy langsung dari tabel RAPBS/PDF, tidak perlu klik tombol apa pun." oninput="autoParseRapbs()"></textarea>
             <button class="btn btn-green btn-small" onclick="simpanBelanja()" style="margin-top:6px; align-self:flex-start;">💾 Simpan Belanja (Kosongkan Kolom Paste)</button>
         </div>
@@ -2228,7 +2228,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       showCloudButton(n>0 && navigator.onLine);
       if(!navigator.onLine) setCloudStatus('offline','Offline',n?'Perubahan aman di perangkat ini. Klik Simpan setelah internet kembali.':'Belum ada perubahan.');
       else if(cloudSyncErrors) setCloudStatus('error','Gagal menyimpan','Periksa koneksi, lalu klik Simpan lagi.');
-      else if(n) setCloudStatus('offline','Belum disimpan','Klik Simpan jika sudah selesai.');
+      else if(n) setCloudStatus('offline','Belum disimpan','Menyimpan otomatis sebentar lagi.');
       else if(justSaved) { setCloudStatus('ready','Tersimpan','Data sudah masuk ke akun sekolah.'); cloudHideTimer=setTimeout(()=>refreshCloudStatus(),3000); }
       else document.getElementById('cloud-sync-status').style.display='none';
     }
@@ -2287,13 +2287,23 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       }
       if(count) setCloudStatus('loading','Menyimpan data awal...','Memindahkan '+count+' bagian data ke Realtime Database.');
       cloudSyncReady=true;
-      if(!cloudSyncErrors) cloudSyncErrors=0;
       refreshCloudStatus();
+      if(cloudDirty.size) jadwalkanSimpan();
     }
 
+    let autoSimpanTimer=null;
+    function jadwalkanSimpan(jeda=1500) {
+      clearTimeout(autoSimpanTimer);
+      autoSimpanTimer=setTimeout(async()=>{
+        if(cloudSaving) return jadwalkanSimpan();
+        if(!cloudDirty.size || !navigator.onLine) return;
+        await simpanCloud();
+        if(cloudDirty.size) jadwalkanSimpan(cloudSyncErrors?15000:1500); // ulangi bila gagal / ada perubahan baru
+      },jeda);
+    }
     function tandaiBerubah(key) {
       if(!currentSchoolUser || !cloudSyncReady || !key || CLOUD_EXCLUDED_KEYS.test(key) || !/^si_/.test(key)) return;
-      cloudDirty.add(key); cloudSyncErrors=0; writeDirty(); refreshCloudStatus();
+      cloudDirty.add(key); cloudSyncErrors=0; writeDirty(); refreshCloudStatus(); jadwalkanSimpan();
     }
     // Bandingkan isi data, bukan teksnya, agar penyimpanan ulang tanpa perubahan tidak dihitung.
     function isiData(raw) {
@@ -2321,7 +2331,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       originalLocalRemoveItem.call(this,key);
       if(ada) tandaiBerubah(String(key));
     };
-    window.addEventListener('online',function(){ cloudSyncErrors=0; refreshCloudStatus(); });
+    window.addEventListener('online',function(){ cloudSyncErrors=0; refreshCloudStatus(); jadwalkanSimpan(); });
     window.addEventListener('offline',function(){ refreshCloudStatus(); });
     window.addEventListener('beforeunload',function(e){ if(currentSchoolUser && cloudDirty.size) { e.preventDefault(); e.returnValue=''; } });
     document.addEventListener('keydown',function(e){ if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='s' && currentSchoolUser) { e.preventDefault(); simpanCloud(); } });
@@ -2784,20 +2794,19 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         updateVolBulan(id, bulan, '');
         totalSetahun(id);
     }
-    function teksTotal(vol, harga) { return 'Total setahun: volume ' + fmtNumber(vol) + ' = Rp ' + fmtNumber(Math.round(vol * (harga || 0))); }
+    // Sisa = anggaran kegiatan ini di bulan-bulan SETELAH bulan aktif
+    function teksSisa(item) {
+        const data = bacaPeriode(), tahun = document.getElementById('in_tahun').value, aktif = document.getElementById('in_bulan').value;
+        let vol = 0, rp = 0;
+        NAMA_BULAN.slice(NAMA_BULAN.indexOf(aktif) + 1).forEach(b => {
+            const it = ((data[b + ' ' + tahun] || {}).items || []).find(x => samaNama(x, item));
+            if (it) { vol += volAngka(it); rp += Number(it.jumlah) || 0; }
+        });
+        return 'Sisa setelah ' + aktif + ': volume ' + fmtNumber(vol) + (item.satuan ? ' ' + item.satuan : '') + ' = Rp ' + fmtNumber(rp);
+    }
     function totalSetahun(id) {
         const item = belanjaItems.find(i => i.id === id), row = document.querySelector('.belanja-row[data-id="' + id + '"]');
-        if (!item || !row) return;
-        const vol = [...row.querySelectorAll('.bln input[type=number]')].reduce((a, k) => a + (parseFloat(k.value) || 0), 0);
-        row.querySelector('.vol-total').textContent = teksTotal(vol, item.harga);
-    }
-    function totalAwal(item) {
-        const data = bacaPeriode(), tahun = document.getElementById('in_tahun').value, aktif = document.getElementById('in_bulan').value;
-        const vol = NAMA_BULAN.reduce((a, b) => {
-            const it = b === aktif ? item : ((data[b + ' ' + tahun] || {}).items || []).find(x => samaNama(x, item));
-            return a + (it ? volAngka(it) : 0);
-        }, 0);
-        return teksTotal(vol, item.harga);
+        if (item && row) row.querySelector('.vol-total').textContent = teksSisa(item);
     }
     function infoHarga(it) {
         if (!it.harga) return 'Isi harga satuan, lalu volume di bulan yang dipilih';
@@ -2861,7 +2870,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     function updateSatuanHarga(id, field, val) {
         const item = belanjaItems.find(i => i.id === id);
         if (!item || transaksiTerbuka()) return;
-        const nilai = field === 'harga' ? (parseInt(val) || 0) : val.trim();
+        const nilai = field === 'harga' ? (parseFloat(val) || 0) : val.trim();
         const terapkan = it => { it[field] = nilai; if (field === 'harga' && volAngka(it)) setVolItem(it, volAngka(it)); };
         terapkan(item);
         NAMA_BULAN.filter(b => b !== document.getElementById('in_bulan').value).forEach(b => {
@@ -2889,11 +2898,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
             <button onclick="removeRow(${item.id})" style="background:#e74c3c; color:white; border:none; height:25px; border-radius:3px; cursor:pointer; font-size:11px;">X</button>
             <div class="vol-line">
                 <label>Satuan <input type="text" list="daftar_satuan" value="${esc(item.satuan || '')}" onchange="updateSatuanHarga(${item.id}, 'satuan', this.value)"></label>
-                <label>Harga satuan <input type="number" min="0" value="${item.harga || ''}" onchange="updateSatuanHarga(${item.id}, 'harga', this.value)"></label>
+                <label>Harga satuan <input type="number" min="0" step="any" value="${item.harga || ''}" onchange="updateSatuanHarga(${item.id}, 'harga', this.value)"></label>
                 <span class="vol-info">${infoHarga(item)}</span>
                 <strong class="vol-judul">Bulan pelaksanaan</strong>
                 <div class="vol-bulan">${isiBulan(item)}</div>
-                <span class="vol-total">${totalAwal(item)}</span>
+                <span class="vol-total">${esc(teksSisa(item))}</span>
             </div>
         `;
         return div;
@@ -3003,11 +3012,24 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     function updateRowName(id, val) {
         const item = belanjaItems.find(i => i.id === id);
         if (item) {
+            const namaLama = { nama: item.nama }, trx = !!localStorage.getItem('si_trxaktif');
+            // Ganti nama juga di bulan lain agar volume & harga satuannya tidak terputus.
+            if (!trx && namaLama.nama !== 'Item Baru') {
+                const data = bacaPeriode(), tahun = document.getElementById('in_tahun').value, aktif = document.getElementById('in_bulan').value;
+                NAMA_BULAN.filter(b => b !== aktif).forEach(b => ((data[b + ' ' + tahun] || {}).items || []).forEach(x => { if (samaNama(x, namaLama)) x.nama = x.ket = val; }));
+                localStorage.setItem('si_belanja_periode', JSON.stringify(data));
+            }
             // Nama belanja dan Keterangan Standing Instruction harus selalu sinkron.
             item.nama = val;
+            // Nama sudah ada di bulan lain: pakai satuan & harga satuannya.
+            if (!item.harga || !item.satuan) Object.values(bacaPeriode()).forEach(p => (p.items || []).forEach(x => {
+                if (samaNama(x, item)) { item.harga = item.harga || x.harga || 0; item.satuan = item.satuan || x.satuan || ''; }
+            }));
             item.ket = val;
             isDirty = true;
             saveBelanjaLocal();
+            // Gambar ulang hanya bila nama ini punya data di bulan lain, agar kursor tidak lompat.
+            if (Object.entries(bacaPeriode()).some(([k, p]) => k !== currentPeriodKey && (p.items || []).some(x => samaNama(x, item)))) renderEditorRows();
             updateSurat();
         }
     }
@@ -3017,7 +3039,16 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     }
     function updateRowAmount(id, val) {
         const item = belanjaItems.find(i => i.id === id);
-        if (item) { item.jumlah = parseInt(val) || 0; isDirty = true; saveBelanjaLocal(); updateTotals(); updateSurat(); }
+        if (!item) return;
+        item.jumlah = parseInt(val) || 0;
+        if (volAngka(item)) item.harga = Math.round(item.jumlah / volAngka(item) * 100) / 100;
+        else if (item.harga && item.jumlah && item.jumlah % item.harga === 0) item.vol = item.jumlah / item.harga;
+        isDirty = true; simpanBarisAktif(item);
+        const row = document.querySelector('.belanja-row[data-id="' + id + '"]');
+        if (!row) return;
+        row.querySelector('.vol-line input[type=number]').value = item.harga || '';
+        const aktif = row.querySelector('.bln.aktif');
+        if (aktif) { aktif.querySelector('input[type=number]').value = item.vol || ''; aktif.querySelector('input[type=checkbox]').checked = !!item.vol; totalSetahun(id); }
     }
     function updateRowPpn(id, val) {
         const item = belanjaItems.find(i => i.id === id);
@@ -3036,7 +3067,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     }
     function addManualRow() {
         document.getElementById('cari_belanja').value = '';
-        belanjaItems.push({ id: nextId++, nama: 'Item Baru', jumlah: 0, ppn: 0, pph: 0, rekId: "", checked: true, ket: '' });
+        belanjaItems.push({ id: nextId++, nama: 'Item Baru', jumlah: 0, vol: '', satuan: '', harga: 0, ppn: 0, pph: 0, rekId: "", checked: true, ket: '' });
         isDirty = true;
         saveBelanjaLocal();
         renderEditorRows();
@@ -3063,7 +3094,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
             if (!line) return;
             let parts = line.split('|');
             if (parts.length < 2) parts = line.split('\t');
-            if (parts.length < 2) {
+            const angka = t => Number(t.replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+            const p4 = parts.map(t => t.trim());
+            if (p4.length === 4 && p4[0] && /^\d+([.,]\d+)?$/.test(p4[1]) && /^[A-Za-z]/.test(p4[2]) && angka(p4[3])) {
+                const vol = Number(p4[1].replace(',', '.')), harga = angka(p4[3]);
+                newItems.push({ nama: p4[0], vol, satuan: p4[2], harga, jumlah: Math.round(vol * harga), ket: p4[0] });
+            } else if (parts.length < 2) {
                 const match = line.match(/(\d[\d.,]*\d)\s*$/);
                 if (match) {
                     const name = line.substring(0, line.lastIndexOf(match[1])).trim();
@@ -3079,7 +3115,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         // Hasil paste langsung mengganti rincian belanja bulan aktif & tersimpan otomatis
         const lama = belanjaItems.slice();
         const ambilLama = nama => { const k = lama.findIndex(x => x.nama === nama); return k < 0 ? {} : lama.splice(k, 1)[0]; };
-        belanjaItems = newItems.map(d => ({ ...(({ vol = '', satuan = '', harga = 0 }) => ({ vol, satuan, harga }))(ambilLama(d.nama)), id: nextId++, nama: d.nama, jumlah: d.jumlah, ppn: 0, pph: 0, rekId: 1, checked: true, ket: d.ket }));
+        belanjaItems = newItems.map(d => ({ ...(({ vol = '', satuan = '', harga = 0 }) => ({ vol, satuan, harga }))(ambilLama(d.nama)), ...(d.harga ? { vol: d.vol, satuan: d.satuan, harga: d.harga } : {}), id: nextId++, nama: d.nama, jumlah: d.jumlah, ppn: 0, pph: 0, rekId: 1, checked: true, ket: d.ket }));
         isDirty = true;
         saveBelanjaLocal();
         renderEditorRows();
