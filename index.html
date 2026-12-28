@@ -2476,7 +2476,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
             localStorage.removeItem('si_belanja_periode');
             localStorage.removeItem('si_rapbs_rekening');
             localStorage.removeItem('si_logo_data');
-            ['si_kuasa_data','si_honor_data','si_peserta_data','si_foto_nota','si_foto_pb1','si_foto_1','si_foto_2','si_foto_3','si_foto_4','si_foto_5','si_foto_6'].forEach(function(k){ localStorage.removeItem(k); });
+            ['si_rapor_pbd','si_kuasa_data','si_honor_data','si_peserta_data','si_foto_nota','si_foto_pb1','si_foto_1','si_foto_2','si_foto_3','si_foto_4','si_foto_5','si_foto_6'].forEach(function(k){ localStorage.removeItem(k); });
             location.reload();
         }
     }
@@ -4312,6 +4312,95 @@ document.getElementById('rk-menu').onclick=()=>buka('');
 tombol(document.getElementById('login-screen'));tombol(document.querySelector('.nav2'));
 let p='';try{p=sessionStorage.getItem(K)||''}catch(e){}
 buka(p);
+})();
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+.rp{font-size:13px;color:#1d2b45}.rp .k{border:1px solid #d8dfeb;border-left:5px solid #f4ad15;border-radius:10px;padding:12px;margin:10px 0;background:#fff}.rp .k.r{border-left-color:#c62828}
+.rp summary{cursor:pointer;font-weight:700;margin:6px 0}.rp label{display:flex;gap:8px;margin:5px 0;color:#1d2b45}.rp label input{width:auto;flex:none}.rp pre{white-space:pre-wrap;font:inherit}
+.rp table{border-collapse:collapse;width:100%;min-width:640px}.rp td,.rp th{border:1px solid #d8dfeb;padding:4px}.rp td input{width:100%;background:#fff;color:#111;border:0}.rp .w{overflow-x:auto}
+</style>
+<script>
+(function(){
+const KEY='si_rapor_pbd', $=s=>document.querySelector(s), panel=$('#editor-panel'), side=$('.nav2'); if(!panel||!side)return;
+const h=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const rp=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+const kode=s=>(String(s||'').trim().match(/^[A-E]\.\d+(\.\d+)?/)||[''])[0];
+// Perkiraan harga satuan (bukan harga resmi), bisa diubah di tabel
+const PAKET={
+ latih:[['Honor narasumber',2,'OJ',300000],['Snack peserta',12,'orang',15000],['Makan peserta',12,'orang',30000],['ATK dan penggandaan',1,'paket',100000]],
+ buku:[['Buku bacaan / nonteks',40,'eksemplar',50000]],
+ media:[['Bahan media / alat peraga',1,'paket',750000]],
+ murid:[['Bahan kegiatan murid',1,'paket',300000],['Snack peserta',100,'orang',10000],['Spanduk / poster',2,'lembar',150000]],
+ rawat:[['Bahan pemeliharaan ringan',1,'paket',2000000],['Upah tukang',5,'OH',150000]],
+ umum:[['ATK dan penggandaan',1,'paket',150000],['Snack rapat',15,'orang',15000]]};
+const jenis=n=>/peningkatan (kompetensi|kapasitas)|pelatihan|kelompok belajar|workshop/i.test(n)?'latih':/pemeliharaan|perbaikan sarana|sanitasi/i.test(n)?'rawat':/buku|perpustakaan/i.test(n)?'buku':/media|alat peraga/i.test(n)?'media':/murid|peserta didik|ekstrakurikuler|projek|proyek|program|karakter|orang tua/i.test(n)?'murid':'umum';
+// Saran tambahan untuk indikator yang tidak punya rekomendasi di file Rapor
+const TAMBAH={
+ 'D.6':['Sosialisasi kesetaraan gender dan pembagian peran yang adil bagi murid laki-laki dan perempuan.',['Program sosialisasi kesetaraan gender bagi warga sekolah']],
+ 'E.1':['Libatkan orang tua dan murid dalam perencanaan, kelas orang tua, dan kegiatan sekolah.',['Kegiatan pelibatan orang tua/wali dan murid']],
+ 'E.2':['Anggarkan pengembangan kompetensi guru dan tenaga kependidikan, misalnya KKG.',['Peningkatan kompetensi guru dan tenaga kependidikan']],
+ 'E.3':['Lakukan belanja BOS secara daring melalui SIPLah dan catat di ARKAS tepat waktu. Tidak memerlukan biaya khusus.',[]],
+ 'E.7':['Lengkapi dan rawat ruang. Pembangunan atau rehabilitasi berat diusulkan ke Dinas Pendidikan, bukan dari BOS.',['Pemeliharaan ringan sarana dan prasarana sekolah']]};
+let data={nama:'',item:[],kosong:[],plan:{}};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.item)data=Object.assign(data,s);}catch(e){}
+const simpan=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));if(typeof tandaiBerubah==='function')tandaiBerubah(KEY);}catch(e){alert('Gagal menyimpan data rapor di perangkat ini.');}};
+function baca(wb){
+ const baris=p=>{const n=wb.SheetNames.find(x=>x.toUpperCase().includes(p));return n?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false}):null;};
+ const lap=baris('LAPORAN RAPOR'), rek=baris('KESELURUHAN'); if(!lap||!rek)throw new Error('Ini bukan file unduhan Rapor Pendidikan (lembar Laporan/Rekomendasi tidak ada).');
+ const rows=rek.filter(r=>/^\d+$/.test(String(r[0]).trim())), item=[], kosong=[];
+ lap.forEach(r=>{const c=kode(r[0]);if(!c||/\.skor$/.test(r[0]))return;
+  const nama=String(r[1]).split('\n')[0].trim(), cap=String(r[2]).trim(), lv=(cap.match(/^(Kurang|Sedang)/i)||[])[0];
+  if(/tidak tersedia/i.test(cap))kosong.push(c+' '+nama);
+  if(!lv)return;
+  let m=rows.filter(x=>kode(x[5])===c); if(!m.length)m=rows.filter(x=>kode(x[4])===c); if(!m.length)m=rows.filter(x=>kode(x[1])===c);
+  const solusi=[],akar=[],keg=[],link=[], add=(a,v)=>{v=String(v||'').trim();if(v&&!a.includes(v))a.push(v);};
+  m.forEach(x=>{add(akar,String(x[5]).split('\n')[0]);add(solusi,x[7]||x[6]);add(link,x[8]);
+   String(x[9]).split('\n').forEach(l=>{if(/^\s*-/.test(l)){const v=l.replace(/^\s*-\s*/,'').replace(/[\s.;]+$/,'');if(v&&!keg.some(k=>k.toLowerCase()===v.toLowerCase()))keg.push(v);}});});
+  let lokal=false; if(!m.length){const t=TAMBAH[c.split('.').slice(0,2).join('.')];if(t){lokal=true;solusi.push(t[0]);keg.push(...t[1]);}}
+  item.push({c,nama,lv,cap,skor:String(r[3]),ubah:String(r[5]),akar,solusi,keg,link,lokal});});
+ item.sort((a,b)=>(a.lv==='Kurang'?0:1)-(b.lv==='Kurang'?0:1));
+ const judul=String((lap[0]||[])[0]).replace(/^LAPORAN RAPOR PENDIDIKAN\s*/i,'').trim();
+ return {nama:judul,item,kosong,plan:{}};
+}
+const total=a=>a.reduce((s,x)=>s+(+x[1]||0)*(+x[3]||0),0);
+const semua=()=>Object.values(data.plan).reduce((s,a)=>s+total(a),0);
+const page=document.createElement('section');page.className='page';page.dataset.page='rapor';
+page.innerHTML='<h2 class="page-title">Rapor Pendidikan<small>Unggah file Excel Rapor. Hanya indikator Kurang dan Sedang yang ditampilkan.</small></h2><div class="card rp"><input type="file" id="rp-file" accept=".xlsx"><div id="rp-out"></div></div>';
+panel.append(page);
+const btn=document.createElement('button');btn.dataset.go='rapor';btn.textContent='📈 Rapor Pendidikan';side.querySelector('h6').before(btn);
+const out=page.querySelector('#rp-out');
+function tampil(){
+ if(!data.item.length){out.innerHTML=data.nama?'<p>Tidak ada indikator Kurang atau Sedang.</p>':'';return;}
+ const n=l=>data.item.filter(i=>i.lv===l).length, plan=Object.entries(data.plan);
+ out.innerHTML='<p><b>'+h(data.nama)+'</b><br>Kurang: '+n('Kurang')+' indikator · Sedang: '+n('Sedang')+' indikator</p>'+
+ data.item.map((i,a)=>'<div class="k'+(i.lv==='Kurang'?' r':'')+'"><b>'+h(i.c+' '+i.nama)+'</b><br>'+h(i.lv)+' · Skor '+h(i.skor)+' · '+h(i.ubah)+
+  '<details data-a="'+a+'"><summary>Solusi dan rekomendasi kegiatan</summary>'+(i.akar.length?'<p><b>Akar masalah:</b> '+i.akar.map(h).join('; ')+'</p>':'')+
+  (i.lokal?'<p><i>Saran tambahan aplikasi (tidak ada di file Rapor).</i></p>':'')+i.solusi.map(s=>'<pre>'+h(s)+'</pre>').join('')+
+  i.link.map(u=>String(u).split(/\s+/).filter(x=>/^https:\/\//.test(x)).map(x=>'<div><a target="_blank" rel="noopener" href="'+h(x)+'">Referensi</a></div>').join('')).join('')+
+  (i.keg.length?'<p><b>Centang kegiatan untuk dianggarkan:</b></p>'+i.keg.map((k,b)=>'<label><input type="checkbox" data-k="'+a+','+b+'"'+(data.plan[k.toLowerCase()]?' checked':'')+'><span>'+h(k)+' <small>(±'+rp(total(PAKET[jenis(k)]))+')</small></span></label>').join(''):'')+'</details></div>').join('')+
+ '<h3>Rencana anggaran</h3><p>⚠️ Harga adalah <b>perkiraan awal</b>, bukan harga resmi. Sesuaikan dengan SSH Kabupaten, juknis BOSP, dan ARKAS. Belum termasuk pajak.</p>'+
+ (plan.length?'<div class="w"><table><tr><th>Uraian</th><th>Volume</th><th>Satuan</th><th>Harga satuan</th><th>Jumlah</th></tr>'+plan.map(([k,a],p)=>'<tr><th colspan="5" style="text-align:left">'+h(nm(k))+'</th></tr>'+a.map((x,r)=>'<tr><td>'+h(x[0])+'</td><td><input type="number" min="0" data-e="'+p+','+r+',1" value="'+x[1]+'"></td><td>'+h(x[2])+'</td><td><input type="number" min="0" data-e="'+p+','+r+',3" value="'+x[3]+'"></td><td>'+rp(x[1]*x[3])+'</td></tr>').join('')).join('')+'</table></div><p><b>Total: '+rp(semua())+'</b></p><button class="btn btn-green btn-small" id="rp-csv">Unduh rencana (CSV)</button>':'<p>Belum ada kegiatan dicentang.</p>')+
+ (data.kosong.length?'<details><summary>Data belum tersedia ('+data.kosong.length+')</summary>'+data.kosong.map(h).join('<br>')+'</details>':'');
+}
+const nm=k=>{for(const i of data.item){const v=i.keg.find(x=>x.toLowerCase()===k);if(v)return v;}return k;};
+const ulang=()=>{const buka=[...out.querySelectorAll('details[data-a][open]')].map(d=>d.dataset.a);tampil();buka.forEach(a=>{const d=out.querySelector('details[data-a="'+a+'"]');if(d)d.open=true;});};
+out.addEventListener('change',e=>{const d=e.target.dataset;
+ if(d.k){const [a,b]=d.k.split(','),k=data.item[a].keg[b],key=k.toLowerCase();if(e.target.checked)data.plan[key]=PAKET[jenis(k)].map(x=>x.slice());else delete data.plan[key];}
+ else if(d.e){const [p,r,c]=d.e.split(',');Object.values(data.plan)[p][r][c]=Math.max(0,+e.target.value||0);}else return;
+ simpan();ulang();});
+out.addEventListener('click',e=>{if(e.target.id!=='rp-csv')return;
+ const q=v=>'"'+String(v).replace(/"/g,'""').replace(/^([=+\-@])/,"'$1")+'"', r=[['Kegiatan','Uraian','Volume','Satuan','Harga Satuan (perkiraan)','Jumlah']];
+ Object.entries(data.plan).forEach(([k,a])=>a.forEach(x=>r.push([nm(k),x[0],x[1],x[2],x[3],x[1]*x[3]])));r.push(['TOTAL','','','','',semua()]);
+ const l=document.createElement('a');l.href=URL.createObjectURL(new Blob(['\ufeff'+r.map(x=>x.map(q).join(';')).join('\r\n')],{type:'text/csv'}));l.download='rencana-anggaran-rapor.csv';l.click();});
+page.querySelector('#rp-file').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;
+ try{if(typeof XLSX==='undefined')throw new Error('Pembaca Excel belum termuat. Periksa internet.');
+  const baru=baca(XLSX.read(await f.arrayBuffer(),{type:'array',nodim:true}));
+  if(Object.keys(data.plan).length&&!confirm('Rencana anggaran sebelumnya akan diganti. Lanjutkan?'))return;
+  data=baru;simpan();tampil();}catch(err){alert(err.message);}finally{e.target.value='';}});
+// muat ulang setelah data cloud masuk
+btn.addEventListener('click',()=>{try{const s=JSON.parse(localStorage.getItem(KEY));data=s&&s.item?s:{nama:'',item:[],kosong:[],plan:{}};}catch(e){}tampil();});
+tampil();
 })();
 </script>
 </body>
