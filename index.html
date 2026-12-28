@@ -710,11 +710,13 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 <style>#cloud-sync-status,#cloud-sync-status b,#cloud-sync-status small{color:#fff!important;opacity:1!important}</style><style>
 .belanja-row .vol-line{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:11px;color:#51657c}
 .belanja-row .vol-line label{display:flex;gap:5px;align-items:center;margin:0;font-size:11px;color:inherit}
-.belanja-row .vol-line input{width:90px!important;font-size:11px!important}
-.belanja-row .vol-bulan{flex-basis:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
-.belanja-row .vol-bulan label{flex-direction:column;align-items:stretch;gap:2px;text-align:center}
-.belanja-row .vol-bulan input{width:100%!important;text-align:center}
-.belanja-row .vol-bulan .aktif{font-weight:800;color:#0b6b48}
+.belanja-row .vol-line>label input{width:90px!important;font-size:11px!important}
+.belanja-row .vol-judul,.belanja-row .vol-total{flex-basis:100%;font-size:12px}
+.belanja-row .vol-bulan{flex-basis:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.belanja-row .bln{display:flex;flex-direction:column;gap:3px;min-width:0}
+.belanja-row .bln input[type=number]{width:100%!important;box-sizing:border-box;font-size:11px!important;text-align:center}
+.belanja-row .bln:not(:has(input[type=checkbox]:checked)) input[type=number]{display:none}
+.belanja-row .bln.aktif label{font-weight:800;color:#0b6b48}
 </style>
 </head>
 <body>
@@ -2769,9 +2771,33 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         const data = bacaPeriode(), tahun = document.getElementById('in_tahun').value, aktif = document.getElementById('in_bulan').value;
         return NAMA_BULAN.map(b => {
             const it = b === aktif ? item : ((data[b + ' ' + tahun] || {}).items || []).find(x => samaNama(x, item));
-            return '<label class="' + (b === aktif ? 'aktif' : '') + '">' + b.slice(0, 3) +
-                '<input type="number" min="0" step="any" value="' + ((it && it.vol) || '') + '" onchange="updateVolBulan(' + item.id + ', \'' + b + '\', this.value)"></label>';
+            const vol = (it && it.vol) || '';
+            return '<div class="bln' + (b === aktif ? ' aktif' : '') + '">' +
+                '<label><input type="checkbox" ' + (vol ? 'checked' : '') + ' onchange="pilihBulan(this, ' + item.id + ', \'' + b + '\')"> ' + b.slice(0, 3) + '</label>' +
+                '<input type="number" min="0" step="any" placeholder="Volume" aria-label="Volume ' + b + '" value="' + vol + '" onchange="updateVolBulan(' + item.id + ', \'' + b + '\', this.value); totalSetahun(' + item.id + ')"></div>';
         }).join('');
+    }
+    function pilihBulan(cek, id, bulan) {
+        const kotak = cek.closest('.bln').querySelector('input[type=number]');
+        if (cek.checked) { kotak.focus(); return; }
+        kotak.value = '';
+        updateVolBulan(id, bulan, '');
+        totalSetahun(id);
+    }
+    function teksTotal(vol, harga) { return 'Total setahun: volume ' + fmtNumber(vol) + ' = Rp ' + fmtNumber(Math.round(vol * (harga || 0))); }
+    function totalSetahun(id) {
+        const item = belanjaItems.find(i => i.id === id), row = document.querySelector('.belanja-row[data-id="' + id + '"]');
+        if (!item || !row) return;
+        const vol = [...row.querySelectorAll('.bln input[type=number]')].reduce((a, k) => a + (parseFloat(k.value) || 0), 0);
+        row.querySelector('.vol-total').textContent = teksTotal(vol, item.harga);
+    }
+    function totalAwal(item) {
+        const data = bacaPeriode(), tahun = document.getElementById('in_tahun').value, aktif = document.getElementById('in_bulan').value;
+        const vol = NAMA_BULAN.reduce((a, b) => {
+            const it = b === aktif ? item : ((data[b + ' ' + tahun] || {}).items || []).find(x => samaNama(x, item));
+            return a + (it ? volAngka(it) : 0);
+        }, 0);
+        return teksTotal(vol, item.harga);
     }
     function infoHarga(it) {
         if (!it.harga) return 'Isi harga satuan, lalu volume di bulan yang dipilih';
@@ -2807,6 +2833,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         row.querySelector('.vol-info').textContent = infoHarga(item);
         row.querySelector('input[type=checkbox]').checked = !!item.checked;
         row.querySelector('input[title="Jumlah Bruto"]').value = item.jumlah;
+        totalSetahun(item.id);
     }
     function transaksiTerbuka() {
         if (!localStorage.getItem('si_trxaktif')) return false;
@@ -2864,7 +2891,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
                 <label>Satuan <input type="text" list="daftar_satuan" value="${esc(item.satuan || '')}" onchange="updateSatuanHarga(${item.id}, 'satuan', this.value)"></label>
                 <label>Harga satuan <input type="number" min="0" value="${item.harga || ''}" onchange="updateSatuanHarga(${item.id}, 'harga', this.value)"></label>
                 <span class="vol-info">${infoHarga(item)}</span>
+                <strong class="vol-judul">Bulan pelaksanaan</strong>
                 <div class="vol-bulan">${isiBulan(item)}</div>
+                <span class="vol-total">${totalAwal(item)}</span>
             </div>
         `;
         return div;
