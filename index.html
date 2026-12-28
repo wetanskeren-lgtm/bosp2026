@@ -710,7 +710,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 <style>#cloud-sync-status,#cloud-sync-status b,#cloud-sync-status small{color:#fff!important;opacity:1!important}</style><style>
 .belanja-row .vol-line{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:11px;color:#51657c}
 .belanja-row .vol-line label{display:flex;gap:5px;align-items:center;margin:0;font-size:11px;color:inherit}
-.belanja-row .vol-line input{width:80px!important;font-size:11px!important}
+.belanja-row .vol-line input{width:90px!important;font-size:11px!important}
+.belanja-row .vol-bulan{flex-basis:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.belanja-row .vol-bulan label{flex-direction:column;align-items:stretch;gap:2px;text-align:center}
+.belanja-row .vol-bulan input{width:100%!important;text-align:center}
+.belanja-row .vol-bulan .aktif{font-weight:800;color:#0b6b48}
 </style>
 </head>
 <body>
@@ -2758,21 +2762,86 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     const satTeks = it => volAngka(it) ? esc(it.satuan || '') : '';
     const volSat = it => (volTeks(it) + ' ' + satTeks(it)).trim();
     const hargaSat = (it, total) => volAngka(it) ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format((total == null ? it.jumlah : total) / volAngka(it)) + ',-' : '';
+    const NAMA_BULAN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+    const samaNama = (a, b) => String(a.nama).trim().toLowerCase() === String(b.nama).trim().toLowerCase();
+    const bacaPeriode = () => JSON.parse(localStorage.getItem('si_belanja_periode') || '{}');
+    function isiBulan(item) {
+        const data = bacaPeriode(), tahun = document.getElementById('in_tahun').value, aktif = document.getElementById('in_bulan').value;
+        return NAMA_BULAN.map(b => {
+            const it = b === aktif ? item : ((data[b + ' ' + tahun] || {}).items || []).find(x => samaNama(x, item));
+            return '<label class="' + (b === aktif ? 'aktif' : '') + '">' + b.slice(0, 3) +
+                '<input type="number" min="0" step="any" value="' + ((it && it.vol) || '') + '" onchange="updateVolBulan(' + item.id + ', \'' + b + '\', this.value)"></label>';
+        }).join('');
+    }
     function infoHarga(it) {
-        if (!volAngka(it)) return 'Volume belum diisi';
-        const bulat = Number.isInteger(it.jumlah / volAngka(it));
-        return 'Harga satuan: Rp ' + hargaSat(it) + (bulat ? '' : ' (tidak bulat, cek volume atau bruto)');
+        if (!it.harga) return 'Isi harga satuan, lalu volume di bulan yang dipilih';
+        return volAngka(it) ? 'Bulan ini: ' + volSat(it) + ' = Rp ' + fmtNumber(it.jumlah) : 'Bulan ini belum ada volume';
     }
-    function updateRowVol(id, field, val) {
+    // Terapkan volume ke satu item: bruto = volume x harga satuan
+    function setVolItem(it, vol) {
+        it.vol = vol || '';
+        if (it.harga) { it.jumlah = Math.round((vol || 0) * it.harga); it.checked = !!vol; }
+    }
+    // Ubah item bernama sama di bulan lain; fn mengembalikan true bila item harus dibuang
+    function ubahBulanLain(item, bulan, fn) {
+        const period = bulan + ' ' + document.getElementById('in_tahun').value, data = bacaPeriode();
+        const p = data[period] || { items: [], nextId: 1, rapbs_text: '' };
+        p.items = p.items || [];
+        let it = p.items.find(x => samaNama(x, item)), baru = false;
+        if (!it) {
+            baru = true;
+            const id = Math.max(p.nextId || 1, ...p.items.map(x => (+x.id || 0) + 1));
+            it = { id: id, nama: item.nama, jumlah: 0, ppn: 0, pph: 0, rekId: item.rekId, checked: false, ket: item.ket || item.nama, satuan: item.satuan || '', harga: item.harga || 0, dariBulan: true };
+        }
+        const buang = fn(it);
+        if (baru) { if (buang) return; p.items.push(it); p.nextId = it.id + 1; }
+        else if (buang) p.items.splice(p.items.indexOf(it), 1);
+        p.savedAt = new Date().toISOString();
+        data[period] = p;
+        localStorage.setItem('si_belanja_periode', JSON.stringify(data));
+    }
+    function simpanBarisAktif(item) {
+        isDirty = true; saveBelanjaLocal(); updateTotals(); updateSurat();
+        const row = document.querySelector('.belanja-row[data-id="' + item.id + '"]');
+        if (!row) return;
+        row.querySelector('.vol-info').textContent = infoHarga(item);
+        row.querySelector('input[type=checkbox]').checked = !!item.checked;
+        row.querySelector('input[title="Jumlah Bruto"]').value = item.jumlah;
+    }
+    function transaksiTerbuka() {
+        if (!localStorage.getItem('si_trxaktif')) return false;
+        showStatus('Tutup dulu transaksi yang sedang dibuka untuk mengatur volume bulanan.', true);
+        renderEditorRows();
+        return true;
+    }
+    function updateVolBulan(id, bulan, val) {
         const item = belanjaItems.find(i => i.id === id);
-        if (!item) return;
-        item[field] = field === 'vol' ? (parseFloat(val) > 0 ? parseFloat(val) : '') : val.trim();
-        isDirty = true; saveBelanjaLocal(); updateSurat();
-        refreshInfoHarga(item);
+        if (!item || transaksiTerbuka()) return;
+        const vol = parseFloat(val) > 0 ? parseFloat(val) : 0;
+        if (bulan === document.getElementById('in_bulan').value) setVolItem(item, vol);
+        else {
+            ubahBulanLain(item, bulan, it => {
+                if (!vol && it.dariBulan) return true;
+                it.harga = item.harga || it.harga || 0; it.satuan = item.satuan || it.satuan || '';
+                setVolItem(it, vol);
+            });
+        }
+        simpanBarisAktif(item);
+        updatePeriodFilter();
+        if (vol && !item.harga) showStatus('Harga satuan belum diisi, jadi bruto belum dihitung.', true);
     }
-    function refreshInfoHarga(item) {
-        const el = document.querySelector('.belanja-row[data-id="' + item.id + '"] .vol-info');
-        if (el) el.textContent = infoHarga(item);
+    // Satuan dan harga satuan berlaku untuk semua bulan barang ini
+    function updateSatuanHarga(id, field, val) {
+        const item = belanjaItems.find(i => i.id === id);
+        if (!item || transaksiTerbuka()) return;
+        const nilai = field === 'harga' ? (parseInt(val) || 0) : val.trim();
+        const terapkan = it => { it[field] = nilai; if (field === 'harga' && volAngka(it)) setVolItem(it, volAngka(it)); };
+        terapkan(item);
+        NAMA_BULAN.filter(b => b !== document.getElementById('in_bulan').value).forEach(b => {
+            const p = bacaPeriode()[b + ' ' + document.getElementById('in_tahun').value];
+            if (p && (p.items || []).some(x => samaNama(x, item))) ubahBulanLain(item, b, terapkan);
+        });
+        simpanBarisAktif(item);
     }
 
     function createBelanjaRowElement(item) {
@@ -2792,9 +2861,10 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
             <input type="number" class="pajak-input" value="${pph}" onchange="updateRowPph(${item.id}, this.value)" placeholder="PPH" title="PPH">
             <button onclick="removeRow(${item.id})" style="background:#e74c3c; color:white; border:none; height:25px; border-radius:3px; cursor:pointer; font-size:11px;">X</button>
             <div class="vol-line">
-                <label>Volume <input type="number" min="0" step="any" value="${item.vol || ''}" onchange="updateRowVol(${item.id}, 'vol', this.value)"></label>
-                <label>Satuan <input type="text" list="daftar_satuan" value="${esc(item.satuan || '')}" onchange="updateRowVol(${item.id}, 'satuan', this.value)"></label>
+                <label>Satuan <input type="text" list="daftar_satuan" value="${esc(item.satuan || '')}" onchange="updateSatuanHarga(${item.id}, 'satuan', this.value)"></label>
+                <label>Harga satuan <input type="number" min="0" value="${item.harga || ''}" onchange="updateSatuanHarga(${item.id}, 'harga', this.value)"></label>
                 <span class="vol-info">${infoHarga(item)}</span>
+                <div class="vol-bulan">${isiBulan(item)}</div>
             </div>
         `;
         return div;
@@ -2918,7 +2988,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     }
     function updateRowAmount(id, val) {
         const item = belanjaItems.find(i => i.id === id);
-        if (item) { item.jumlah = parseInt(val) || 0; isDirty = true; saveBelanjaLocal(); updateTotals(); updateSurat(); refreshInfoHarga(item); }
+        if (item) { item.jumlah = parseInt(val) || 0; isDirty = true; saveBelanjaLocal(); updateTotals(); updateSurat(); }
     }
     function updateRowPpn(id, val) {
         const item = belanjaItems.find(i => i.id === id);
@@ -2980,7 +3050,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         // Hasil paste langsung mengganti rincian belanja bulan aktif & tersimpan otomatis
         const lama = belanjaItems.slice();
         const ambilLama = nama => { const k = lama.findIndex(x => x.nama === nama); return k < 0 ? {} : lama.splice(k, 1)[0]; };
-        belanjaItems = newItems.map(d => ({ ...(({ vol = '', satuan = '' }) => ({ vol, satuan }))(ambilLama(d.nama)), id: nextId++, nama: d.nama, jumlah: d.jumlah, ppn: 0, pph: 0, rekId: 1, checked: true, ket: d.ket }));
+        belanjaItems = newItems.map(d => ({ ...(({ vol = '', satuan = '', harga = 0 }) => ({ vol, satuan, harga }))(ambilLama(d.nama)), id: nextId++, nama: d.nama, jumlah: d.jumlah, ppn: 0, pph: 0, rekId: 1, checked: true, ket: d.ket }));
         isDirty = true;
         saveBelanjaLocal();
         renderEditorRows();
@@ -4126,7 +4196,7 @@ function isiDokumenHonor(){
       if(!h.some(Boolean))return;
       const periode=t.src?t.src.periode:t.data.form.in_bulan+' '+t.data.form.in_tahun;
       const refs=t.src?t.src.items:[{nama:t.uraian,jumlah:t.jumlah}];
-      const baruSrc={periode,items:refs.map((r,n)=>h[n]?{uid:h[n].uid,nama:h[n].nama,jumlah:+h[n].jumlah,vol:h[n].vol||'',satuan:h[n].satuan||'',ppn:h[n].ppn||0,pph:h[n].pph||0,rekId:h[n].rekId,ket:h[n].ket||h[n].nama}:r)};
+      const baruSrc={periode,items:refs.map((r,n)=>h[n]?{uid:h[n].uid,nama:h[n].nama,jumlah:+h[n].jumlah,vol:h[n].vol||'',harga:h[n].harga||0,satuan:h[n].satuan||'',ppn:h[n].ppn||0,pph:h[n].pph||0,rekId:h[n].rekId,ket:h[n].ket||h[n].nama}:r)};
       if(JSON.stringify(baruSrc)===JSON.stringify(t.src))return;
       const pertama=!t.src;t.src=baruSrc;
       if(!pertama){
@@ -4214,7 +4284,7 @@ function isiDokumenHonor(){
     const [bln,thn]=periode.split(' ');
     Object.assign(form,{in_bulan:bln,in_tahun:thn,in_tgl:tglIndo(tgl),in_tgl_terima:tglIndo(tgl),
       in_hari:new Date(tgl+'T12:00').toLocaleDateString('id-ID',{weekday:'long'}),in_catatan:uraian,in_nama_pekerjaan:uraian,in_no_invoice:bukti});
-    const i=uid(),refs=items.map(x=>({uid:x.uid,nama:x.nama,jumlah:+x.jumlah||0,vol:x.vol||'',satuan:x.satuan||'',ppn:x.ppn||0,pph:x.pph||0,rekId:x.rekId,ket:x.ket||x.nama}));
+    const i=uid(),refs=items.map(x=>({uid:x.uid,nama:x.nama,jumlah:+x.jumlah||0,vol:x.vol||'',harga:x.harga||0,satuan:x.satuan||'',ppn:x.ppn||0,pph:x.pph||0,rekId:x.rekId,ket:x.ket||x.nama}));
     return put(key(i),{id:i,tgl,bukti,uraian,jenis,jumlah:refs.reduce((a,r)=>a+r.jumlah,0),src:{periode,items:refs},
       data:{form,pbj:pbjJenis(jenis),pb1:jenis==='makan',items:refs.map((r,n)=>Object.assign({},r,{id:n+1,checked:true})),nextId:refs.length+1,peserta:base.peserta,foto:{}}});
   }
