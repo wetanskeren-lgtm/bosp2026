@@ -4337,6 +4337,10 @@ const PAKET={
 const jenis=n=>/peningkatan (kompetensi|kapasitas)|pelatihan|kelompok belajar|workshop/i.test(n)?'latih':/pemeliharaan|perbaikan sarana|sanitasi/i.test(n)?'rawat':/buku|perpustakaan/i.test(n)?'buku':/media|alat peraga/i.test(n)?'media':/murid|peserta didik|ekstrakurikuler|projek|proyek|program|karakter|orang tua/i.test(n)?'murid':'umum';
 // Saran tambahan untuk indikator yang tidak punya rekomendasi di file Rapor
 const TAMBAH={
+ 'C.3':['Fasilitasi guru dan tenaga kependidikan mengikuti pelatihan dan kelompok belajar.',['Peningkatan kompetensi guru dan tenaga kependidikan']],
+ 'C.4':['Tingkatkan kompetensi pendidik lewat pelatihan, KKG, dan refleksi rutin.',['Peningkatan kompetensi pendidik melalui kelompok belajar']],
+ 'E.6':['Penuhi buku teks utama dan buku nonteks, lalu aktifkan perpustakaan.',['Pengadaan buku teks dan nonteks perpustakaan']],
+ 'E.8':['Tata jumlah murid per rombel dan jumlah rombel sesuai standar, dikonsultasikan dengan Dinas Pendidikan.',[]],
  'D.6':['Sosialisasi kesetaraan gender dan pembagian peran yang adil bagi murid laki-laki dan perempuan.',['Program sosialisasi kesetaraan gender bagi warga sekolah']],
  'E.1':['Libatkan orang tua dan murid dalam perencanaan, kelas orang tua, dan kegiatan sekolah.',['Kegiatan pelibatan orang tua/wali dan murid']],
  'E.2':['Anggarkan pengembangan kompetensi guru dan tenaga kependidikan, misalnya KKG.',['Peningkatan kompetensi guru dan tenaga kependidikan']],
@@ -4354,11 +4358,12 @@ function baca(wb){
   if(/tidak tersedia/i.test(cap))kosong.push(c+' '+nama);
   if(!lv)return;
   let m=rows.filter(x=>kode(x[5])===c); if(!m.length)m=rows.filter(x=>kode(x[4])===c); if(!m.length)m=rows.filter(x=>kode(x[1])===c);
+  let induk=false; if(!m.length){m=rows.filter(x=>kode(x[1])===c.split('.').slice(0,2).join('.'));induk=m.length>0;}
   const solusi=[],akar=[],keg=[],link=[], add=(a,v)=>{v=String(v||'').trim();if(v&&!a.includes(v))a.push(v);};
   m.forEach(x=>{add(akar,String(x[5]).split('\n')[0]);add(solusi,x[7]||x[6]);add(link,x[8]);
    String(x[9]).split('\n').forEach(l=>{if(/^\s*-/.test(l)){const v=l.replace(/^\s*-\s*/,'').replace(/[\s.;]+$/,'');if(v&&!keg.some(k=>k.toLowerCase()===v.toLowerCase()))keg.push(v);}});});
   let lokal=false; if(!m.length){const t=TAMBAH[c.split('.').slice(0,2).join('.')];if(t){lokal=true;solusi.push(t[0]);keg.push(...t[1]);}}
-  item.push({c,nama,lv,cap,skor:String(r[3]),ubah:String(r[5]),akar,solusi,keg,link,lokal});});
+  item.push({c,nama,lv,cap,skor:String(r[3]),ubah:String(r[5]),akar,solusi,keg,link,lokal,induk});});
  item.sort((a,b)=>(a.lv==='Kurang'?0:1)-(b.lv==='Kurang'?0:1));
  const judul=String((lap[0]||[])[0]).replace(/^LAPORAN RAPOR PENDIDIKAN\s*/i,'').trim();
  return {nama:judul,item,kosong,plan:{}};
@@ -4382,12 +4387,12 @@ function tampil(){
  out.innerHTML='<p><b>'+h(data.nama)+'</b><br>Kurang: '+data.item.length+' indikator</p>'+
  data.item.map((i,a)=>'<div class="k'+(i.lv==='Kurang'?' r':'')+'"><b>'+h(i.c+' '+i.nama)+'</b><br>'+h(i.lv)+' · Skor '+h(i.skor)+' · '+h(i.ubah)+
   '<details data-a="'+a+'"><summary>Solusi dan rekomendasi kegiatan</summary>'+(i.akar.length?'<p><b>Akar masalah:</b> '+i.akar.map(h).join('; ')+'</p>':'')+
-  (i.lokal?'<p><i>Saran tambahan aplikasi (tidak ada di file Rapor).</i></p>':'')+i.solusi.map(s=>'<pre>'+h(s)+'</pre>').join('')+
+  (i.induk?'<p><i>Memakai rekomendasi indikator induknya di file Rapor.</i></p>':'')+(i.lokal?'<p><i>Saran tambahan aplikasi (tidak ada di file Rapor).</i></p>':'')+i.solusi.map(s=>'<pre>'+h(s)+'</pre>').join('')+
   i.link.map(u=>String(u).split(/\s+/).filter(x=>/^https:\/\//.test(x)).map(x=>'<div><a target="_blank" rel="noopener" href="'+h(x)+'">Referensi</a></div>').join('')).join('')+
   (i.keg.length?'<p><b>Centang kegiatan untuk dianggarkan:</b></p>'+i.keg.map((k,b)=>'<label><input type="checkbox" data-k="'+a+','+b+'"'+(data.plan[k.toLowerCase()]?' checked':'')+'><span>'+h(k)+' <small>(±'+rp(total(PAKET[jenis(k)]))+')</small></span></label>').join(''):'')+'</details></div>').join('')+
  '<h3>Rencana anggaran</h3><p>⚠️ Harga adalah <b>perkiraan awal</b>, bukan harga resmi. Sesuaikan dengan SSH Kabupaten, juknis BOSP, dan ARKAS. Belum termasuk pajak.</p>'+
  (plan.length?'<div class="w"><table><tr><th>Uraian</th><th>Volume</th><th>Satuan</th><th>Harga satuan</th><th>Jumlah</th></tr>'+plan.map(([k,a],p)=>'<tr><th colspan="5" style="text-align:left">'+h(nm(k))+'</th></tr>'+a.map((x,r)=>'<tr><td>'+h(x[0])+'</td><td><input type="number" min="0" data-e="'+p+','+r+',1" value="'+x[1]+'"></td><td>'+h(x[2])+'</td><td><input type="number" min="0" data-e="'+p+','+r+',3" value="'+x[3]+'"></td><td>'+rp(x[1]*x[3])+'</td></tr>').join('')).join('')+'</table></div><p><b>Total: '+rp(semua())+'</b></p><button class="btn btn-green btn-small" id="rp-csv">Unduh rencana (CSV)</button>':'<p>Belum ada kegiatan dicentang.</p>')+
- (data.kosong.length?'<details><summary>Data belum tersedia ('+data.kosong.length+')</summary>'+data.kosong.map(h).join('<br>')+'</details>':'');
+ '';
 }
 const nm=k=>{for(const i of data.item){const v=i.keg.find(x=>x.toLowerCase()===k);if(v)return v;}return k;};
 const ulang=()=>{const buka=[...out.querySelectorAll('details[data-a][open]')].map(d=>d.dataset.a);tampil();buka.forEach(a=>{const d=out.querySelector('details[data-a="'+a+'"]');if(d)d.open=true;});};
