@@ -707,7 +707,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 }
 @media (prefers-reduced-motion:reduce){body::before{animation:none}}
 </style>
-<style>#cloud-sync-status,#cloud-sync-status b,#cloud-sync-status small{color:#fff!important;opacity:1!important}</style></head>
+<style>#cloud-sync-status,#cloud-sync-status b,#cloud-sync-status small{color:#fff!important;opacity:1!important}</style><style>
+.belanja-row .vol-line{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:11px;color:#51657c}
+.belanja-row .vol-line label{display:flex;gap:5px;align-items:center;margin:0;font-size:11px;color:inherit}
+.belanja-row .vol-line input{width:80px!important;font-size:11px!important}
+</style>
+</head>
 <body>
 <!-- MENU UTAMA -->
 <style>
@@ -919,6 +924,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
                 <div></div><div>Nama Belanja</div><div>Rekening</div><div>Bruto (Rp)</div><div class="pajak-heading">PPN (Rp)</div><div class="pajak-heading">PPH (Rp)</div><div></div>
             </div>
             <div id="belanja-inputs"></div>
+            <datalist id="daftar_satuan"><option value="Buah"><option value="Pcs"><option value="Rim"><option value="Lembar"><option value="Pak"><option value="Box"><option value="Lusin"><option value="Botol"><option value="Paket"><option value="Set"><option value="Porsi"><option value="Kotak"><option value="Orang"><option value="Bulan"><option value="Eksemplar"><option value="Meter"><option value="Unit"></datalist>
         </div>
         <button class="btn btn-purple" onclick="addManualRow()" style="margin-top:6px;">+ Tambah Item Manual</button>
         <div style="font-size:8pt; color:#95a5a6; margin-top:4px;">
@@ -2746,6 +2752,29 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         });
     }
 
+    // ===== VOLUME PER ITEM (tersimpan per bulan bersama rincian belanja) =====
+    const volAngka = it => Number(it.vol) > 0 ? Number(it.vol) : 0;
+    const volTeks = it => volAngka(it) ? fmtNumber(volAngka(it)) : '';
+    const satTeks = it => volAngka(it) ? esc(it.satuan || '') : '';
+    const volSat = it => (volTeks(it) + ' ' + satTeks(it)).trim();
+    const hargaSat = (it, total) => volAngka(it) ? new Intl.NumberFormat('id-ID', { maximumFractionDigits: 2 }).format((total == null ? it.jumlah : total) / volAngka(it)) + ',-' : '';
+    function infoHarga(it) {
+        if (!volAngka(it)) return 'Volume belum diisi';
+        const bulat = Number.isInteger(it.jumlah / volAngka(it));
+        return 'Harga satuan: Rp ' + hargaSat(it) + (bulat ? '' : ' (tidak bulat, cek volume atau bruto)');
+    }
+    function updateRowVol(id, field, val) {
+        const item = belanjaItems.find(i => i.id === id);
+        if (!item) return;
+        item[field] = field === 'vol' ? (parseFloat(val) > 0 ? parseFloat(val) : '') : val.trim();
+        isDirty = true; saveBelanjaLocal(); updateSurat();
+        refreshInfoHarga(item);
+    }
+    function refreshInfoHarga(item) {
+        const el = document.querySelector('.belanja-row[data-id="' + item.id + '"] .vol-info');
+        if (el) el.textContent = infoHarga(item);
+    }
+
     function createBelanjaRowElement(item) {
         const div = document.createElement('div');
         div.className = 'belanja-row';
@@ -2762,6 +2791,11 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
             <input type="number" class="pajak-input" value="${ppn}" onchange="updateRowPpn(${item.id}, this.value)" placeholder="PPN" title="PPN">
             <input type="number" class="pajak-input" value="${pph}" onchange="updateRowPph(${item.id}, this.value)" placeholder="PPH" title="PPH">
             <button onclick="removeRow(${item.id})" style="background:#e74c3c; color:white; border:none; height:25px; border-radius:3px; cursor:pointer; font-size:11px;">X</button>
+            <div class="vol-line">
+                <label>Volume <input type="number" min="0" step="any" value="${item.vol || ''}" onchange="updateRowVol(${item.id}, 'vol', this.value)"></label>
+                <label>Satuan <input type="text" list="daftar_satuan" value="${esc(item.satuan || '')}" onchange="updateRowVol(${item.id}, 'satuan', this.value)"></label>
+                <span class="vol-info">${infoHarga(item)}</span>
+            </div>
         `;
         return div;
     }
@@ -2884,7 +2918,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
     }
     function updateRowAmount(id, val) {
         const item = belanjaItems.find(i => i.id === id);
-        if (item) { item.jumlah = parseInt(val) || 0; isDirty = true; saveBelanjaLocal(); updateTotals(); updateSurat(); }
+        if (item) { item.jumlah = parseInt(val) || 0; isDirty = true; saveBelanjaLocal(); updateTotals(); updateSurat(); refreshInfoHarga(item); }
     }
     function updateRowPpn(id, val) {
         const item = belanjaItems.find(i => i.id === id);
@@ -2944,7 +2978,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
             }
         });
         // Hasil paste langsung mengganti rincian belanja bulan aktif & tersimpan otomatis
-        belanjaItems = newItems.map(d => ({ id: nextId++, nama: d.nama, jumlah: d.jumlah, ppn: 0, pph: 0, rekId: 1, checked: true, ket: d.ket }));
+        const lama = belanjaItems.slice();
+        const ambilLama = nama => { const k = lama.findIndex(x => x.nama === nama); return k < 0 ? {} : lama.splice(k, 1)[0]; };
+        belanjaItems = newItems.map(d => ({ ...(({ vol = '', satuan = '' }) => ({ vol, satuan }))(ambilLama(d.nama)), id: nextId++, nama: d.nama, jumlah: d.jumlah, ppn: 0, pph: 0, rekId: 1, checked: true, ket: d.ket }));
         isDirty = true;
         saveBelanjaLocal();
         renderEditorRows();
@@ -3111,7 +3147,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
                 '<tr><td style="text-align:left">Nama Calon Penyedia</td><td>' + esc(v2) + '</td><td><b>' + esc(dipilih) + '</b></td><td></td></tr>' +
                 '<tr><td style="text-align:left">Nama Produk</td><td>' + esc(it.nama) + '</td><td>' + esc(it.nama) + '</td><td></td></tr>' +
                 '<tr><td style="text-align:left">Gambar Produk</td><td>-</td><td>-</td><td></td></tr>' +
-                '<tr><td style="text-align:left">Harga Satuan</td><td>' + fmtNumber(hargaI) + ',-</td><td>' + fmtNumber(hargaII) + ',-</td><td></td></tr>' +
+                '<tr><td style="text-align:left">Harga Satuan</td><td>' + hargaSat(it, hargaI) + '</td><td>' + hargaSat(it, hargaII) + '</td><td></td></tr>' +
                 '<tr><td style="text-align:left">Spesifikasi</td><td>Sesuai kebutuhan</td><td>Sesuai kebutuhan</td><td></td></tr>' +
                 '<tr><td style="text-align:left">Estimasi Pengiriman</td><td>2 hari</td><td>1 hari</td><td></td></tr>' +
                 '<tr><td style="text-align:left">Alamat Calon Penyedia</td><td>-</td><td>' + esc(pAlm) + '</td><td></td></tr>' +
@@ -3125,8 +3161,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         items.forEach((it, idx) => {
             const hawal = Math.round(it.jumlah * 1.1 / 100) * 100;
             totNegAwal += hawal; totNeg += it.jumlah;
-            neg += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>1</td>' +
-                '<td>' + fmtNumber(hawal) + ',-</td><td>' + fmtNumber(it.jumlah) + ',-</td><td style="text-align:left">Disepakati</td></tr>';
+            neg += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>' + volSat(it) + '</td>' +
+                '<td>' + fmtNumber(hawal) + ',-' + (volAngka(it) ? '<br><small>@ ' + hargaSat(it, hawal) + '</small>' : '') + '</td><td>' + fmtNumber(it.jumlah) + ',-' + (volAngka(it) ? '<br><small>@ ' + hargaSat(it, it.jumlah) + '</small>' : '') + '</td><td style="text-align:left">Disepakati</td></tr>';
         });
         setBody('out_tabel_negosiasi', neg, 6);
         set('total_neg_awal', fmtNumber(totNegAwal) + ',-');
@@ -3141,8 +3177,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         set('spj_ttd_pihak2', dipilih); set('spj_tgl_selesai', tglTerima);
         let spj = '';
         items.forEach((it, idx) => {
-            spj += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>1</td><td>Paket</td>' +
-                '<td>' + fmtNumber(it.jumlah) + ',-</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
+            spj += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>' + volTeks(it) + '</td><td>' + satTeks(it) + '</td>' +
+                '<td>' + hargaSat(it) + '</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
         });
         setBody('out_tabel_spj', spj, 6);
         set('total_spj', fmtNumber(total) + ',-'); set('terbilang_spj', terbilang);
@@ -3153,8 +3189,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         set('sp_tgl_terima', tglTerima); set('out_tgl_sp', tgl);
         let sp = '';
         items.forEach((it, idx) => {
-            sp += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>1</td><td>Paket</td>' +
-                '<td>' + fmtNumber(it.jumlah) + ',-</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
+            sp += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>' + volTeks(it) + '</td><td>' + satTeks(it) + '</td>' +
+                '<td>' + hargaSat(it) + '</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
         });
         setBody('out_tabel_sp', sp, 6);
         set('total_sp', fmtNumber(total) + ',-'); set('total_sp_all', fmtNumber(total) + ',-'); set('terbilang_sp', terbilang);
@@ -3165,8 +3201,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         set('spk_waktu', tgl); set('spk_selesai', tglTerima); set('spk_ttd', dipilih);
         let spk = '';
         items.forEach((it, idx) => {
-            spk += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td style="text-align:left">1 Paket</td>' +
-                '<td>' + fmtNumber(it.jumlah) + ',-</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
+            spk += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td style="text-align:left">' + volSat(it) + '</td>' +
+                '<td>' + hargaSat(it) + '</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
         });
         setBody('out_tabel_spk', spk, 5);
         set('total_spk', fmtNumber(total) + ',-'); set('terbilang_spk', terbilang);
@@ -3178,7 +3214,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         set('shp_telp', gv('in_telp_sekolah')); set('shp_ttd_penyedia', dipilih);
         let shp = '';
         items.forEach((it, idx) => {
-            shp += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>1 Paket</td>' +
+            shp += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>' + volSat(it) + '</td>' +
                 '<td>Sesuai</td><td>Baik</td></tr>';
         });
         setBody('out_tabel_shp', shp, 5);
@@ -3191,8 +3227,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         set('ba_no_sp', noSp); set('ba_tgl_sp', tgl); set('ba_mulai', tgl); set('ba_sampai', tglTerima);
         let ba = '';
         items.forEach(it => {
-            ba += '<tr><td style="text-align:left">' + esc(it.nama) + '</td><td>1</td><td>Paket</td>' +
-                '<td>' + fmtNumber(it.jumlah) + ',-</td><td>' + fmtNumber(it.jumlah) + ',-</td><td>Sesuai</td></tr>';
+            ba += '<tr><td style="text-align:left">' + esc(it.nama) + '</td><td>' + volTeks(it) + '</td><td>' + satTeks(it) + '</td>' +
+                '<td>' + hargaSat(it) + '</td><td>' + fmtNumber(it.jumlah) + ',-</td><td>Sesuai</td></tr>';
         });
         setBody('out_tabel_ba', ba, 6);
         set('total_ba', fmtNumber(total) + ',-');
@@ -3440,7 +3476,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         set('bast_ttd_pihak2', pNama);
         let bH = '';
         items.forEach(function(it, idx) {
-            bH += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>1</td><td>Paket</td><td>' + fmtNumber(it.jumlah) + ',-</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
+            bH += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>' + volTeks(it) + '</td><td>' + satTeks(it) + '</td><td>' + hargaSat(it) + '</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
         });
         setH('out_tabel_bast', bH || '<tr><td colspan="6" style="color:#999; padding:10px;">Belum ada item terceklis.</td></tr>');
         set('total_bast', fmtNumber(total) + ',-');
@@ -3457,7 +3493,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         set('nota_tgl_ttd', tgl);
         let nH = '';
         items.forEach(function(it, idx) {
-            nH += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>1</td><td>' + fmtNumber(it.jumlah) + ',-</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
+            nH += '<tr><td>' + (idx + 1) + '</td><td style="text-align:left">' + esc(it.nama) + '</td><td>' + volSat(it) + '</td><td>' + hargaSat(it) + '</td><td>' + fmtNumber(it.jumlah) + ',-</td></tr>';
         });
         setH('out_tabel_nota', nH || '<tr><td colspan="5" style="color:#999; padding:10px;">Belum ada item terceklis.</td></tr>');
         set('total_nota', fmtNumber(total) + ',-');
@@ -4090,7 +4126,7 @@ function isiDokumenHonor(){
       if(!h.some(Boolean))return;
       const periode=t.src?t.src.periode:t.data.form.in_bulan+' '+t.data.form.in_tahun;
       const refs=t.src?t.src.items:[{nama:t.uraian,jumlah:t.jumlah}];
-      const baruSrc={periode,items:refs.map((r,n)=>h[n]?{uid:h[n].uid,nama:h[n].nama,jumlah:+h[n].jumlah,ppn:h[n].ppn||0,pph:h[n].pph||0,rekId:h[n].rekId,ket:h[n].ket||h[n].nama}:r)};
+      const baruSrc={periode,items:refs.map((r,n)=>h[n]?{uid:h[n].uid,nama:h[n].nama,jumlah:+h[n].jumlah,vol:h[n].vol||'',satuan:h[n].satuan||'',ppn:h[n].ppn||0,pph:h[n].pph||0,rekId:h[n].rekId,ket:h[n].ket||h[n].nama}:r)};
       if(JSON.stringify(baruSrc)===JSON.stringify(t.src))return;
       const pertama=!t.src;t.src=baruSrc;
       if(!pertama){
@@ -4178,7 +4214,7 @@ function isiDokumenHonor(){
     const [bln,thn]=periode.split(' ');
     Object.assign(form,{in_bulan:bln,in_tahun:thn,in_tgl:tglIndo(tgl),in_tgl_terima:tglIndo(tgl),
       in_hari:new Date(tgl+'T12:00').toLocaleDateString('id-ID',{weekday:'long'}),in_catatan:uraian,in_nama_pekerjaan:uraian,in_no_invoice:bukti});
-    const i=uid(),refs=items.map(x=>({uid:x.uid,nama:x.nama,jumlah:+x.jumlah||0,ppn:x.ppn||0,pph:x.pph||0,rekId:x.rekId,ket:x.ket||x.nama}));
+    const i=uid(),refs=items.map(x=>({uid:x.uid,nama:x.nama,jumlah:+x.jumlah||0,vol:x.vol||'',satuan:x.satuan||'',ppn:x.ppn||0,pph:x.pph||0,rekId:x.rekId,ket:x.ket||x.nama}));
     return put(key(i),{id:i,tgl,bukti,uraian,jenis,jumlah:refs.reduce((a,r)=>a+r.jumlah,0),src:{periode,items:refs},
       data:{form,pbj:pbjJenis(jenis),pb1:jenis==='makan',items:refs.map((r,n)=>Object.assign({},r,{id:n+1,checked:true})),nextId:refs.length+1,peserta:base.peserta,foto:{}}});
   }
