@@ -4351,41 +4351,41 @@ try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.item)data=Object.assig
 const simpan=()=>{try{localStorage.setItem(KEY,JSON.stringify(data));if(typeof tandaiBerubah==='function')tandaiBerubah(KEY);}catch(e){alert('Gagal menyimpan data rapor di perangkat ini.');}};
 function baca(wb){
  const baris=p=>{const n=wb.SheetNames.find(x=>x.toUpperCase().includes(p));return n?XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false}):null;};
- const lap=baris('LAPORAN RAPOR'), rek=baris('KESELURUHAN'); if(!lap||!rek)throw new Error('Ini bukan file unduhan Rapor Pendidikan (lembar Laporan/Rekomendasi tidak ada).');
+ const lap=baris('LAPORAN RAPOR'), rek=baris('PRIORITAS'); if(!lap||!rek)throw new Error('Ini bukan file unduhan Rapor Pendidikan (lembar Laporan/Rekomendasi tidak ada).');
  const rows=rek.filter(r=>/^\d+$/.test(String(r[0]).trim())), item=[], kosong=[];
- lap.forEach(r=>{const c=kode(r[0]);if(!c||/\.skor$/.test(r[0]))return;
-  const nama=String(r[1]).split('\n')[0].trim(), cap=String(r[2]).trim(), lv=(cap.match(/^(Kurang)/i)||[])[0];
-  if(/tidak tersedia/i.test(cap))kosong.push(c+' '+nama);
-  if(!lv)return;
-  let m=rows.filter(x=>kode(x[5])===c); if(!m.length)m=rows.filter(x=>kode(x[4])===c); if(!m.length)m=rows.filter(x=>kode(x[1])===c);
-  let induk=false; if(!m.length){m=rows.filter(x=>kode(x[1])===c.split('.').slice(0,2).join('.'));induk=m.length>0;}
-  const solusi=[],akar=[],keg=[],link=[], add=(a,v)=>{v=String(v||'').trim();if(v&&!a.includes(v))a.push(v);};
-  m.forEach(x=>{add(akar,String(x[5]).split('\n')[0]);add(solusi,x[7]||x[6]);add(link,x[8]);
-   String(x[9]).split('\n').forEach(l=>{if(/^\s*-/.test(l)){const v=l.replace(/^\s*-\s*/,'').replace(/[\s.;]+$/,'');if(v&&!keg.some(k=>k.toLowerCase()===v.toLowerCase()))keg.push(v);}});});
-  let lokal=false; if(!m.length){const t=TAMBAH[c.split('.').slice(0,2).join('.')];if(t){lokal=true;solusi.push(t[0]);keg.push(...t[1]);}}
-  item.push({c,nama,lv,cap,skor:String(r[3]),ubah:String(r[5]),akar,solusi,keg,link,lokal,induk});});
- item.sort((a,b)=>(a.lv==='Kurang'?0:1)-(b.lv==='Kurang'?0:1));
+ // info dari Laporan Rapor: perubahan skor, serta capaian Kurang / Di bawah per indikator
+ const info={}; let induk='';
+ lap.forEach(r=>{const k=kode(r[0]), cap=String(r[2]).trim(); if(k&&!/\.skor$/.test(r[0])){induk=k;info[k]={ubah:String(r[5]),cap,rinci:[]};}
+  const bawah=!String(r[0]).trim()&&/^(jauh )?di bawah$/i.test(cap);
+  if(bawah&&info[induk])info[induk].rinci.push(cap+': '+String(r[3])+' murid');});
+ rows.forEach(x=>{const c=kode(x[1]); if(!c)return; const n=info[c]||{rinci:[]};
+  let i=item.find(y=>y.c===c);
+  if(!i){i={p:1,c,nama:String(x[1]).replace(c,'').trim(),lv:String(x[2]).trim(),skor:String(x[3]),ubah:n.ubah||'',rinci:n.rinci,akar:[],solusi:[],keg:[],link:[]};item.push(i);}
+  const add=(a,v)=>{v=String(v||'').trim();if(v&&!a.includes(v))a.push(v);};
+  const s=info[kode(x[5])];
+  add(i.akar,String(x[5]).split('\n')[0]+(s&&s.cap?' ('+s.cap+')':''));add(i.solusi,x[7]||x[6]);add(i.link,x[8]);
+  String(x[9]).split('\n').forEach(l=>{if(/^\s*-/.test(l)){const v=l.replace(/^\s*-\s*/,'').replace(/[\s.;]+$/,'');if(v&&!i.keg.some(k=>k.toLowerCase()===v.toLowerCase()))i.keg.push(v);}});});
  const judul=String((lap[0]||[])[0]).replace(/^LAPORAN RAPOR PENDIDIKAN\s*/i,'').trim();
  return {nama:judul,item,kosong,plan:{}};
 }
 const total=a=>a.reduce((s,x)=>s+(+x[1]||0)*(+x[3]||0),0);
 const semua=()=>Object.values(data.plan).reduce((s,a)=>s+total(a),0);
 const page=document.createElement('section');page.className='page';page.dataset.page='rapor';
-page.innerHTML='<h2 class="page-title">Rapor Pendidikan<small>Unggah file Excel Rapor. Hanya indikator Kurang yang ditampilkan.</small></h2><div class="card rp"><input type="file" id="rp-file" accept=".xlsx"><div id="rp-out"></div></div>';
+page.innerHTML='<h2 class="page-title">Rapor Pendidikan<small>Unggah file Excel Rapor. Menampilkan indikator dari Rekom Prioritas.</small></h2><div class="card rp"><input type="file" id="rp-file" accept=".xlsx"><div id="rp-out"></div></div>';
 panel.append(page);
 const btn=document.createElement('button');btn.dataset.go='rapor';btn.textContent='📈 Rapor Pendidikan';side.querySelector('h6').before(btn);
 const out=page.querySelector('#rp-out');
 function saring(){
- data.item=data.item.filter(i=>/^kurang$/i.test(i.lv));
+ data.item=data.item.filter(i=>i.p);
  const ada=new Set(data.item.flatMap(i=>i.keg.map(k=>k.toLowerCase())));
  Object.keys(data.plan).forEach(k=>{if(!ada.has(k))delete data.plan[k];});
 }
 function tampil(){
  saring();
- if(!data.item.length){out.innerHTML=data.nama?'<p>Tidak ada indikator Kurang.</p>':'';return;}
+ if(!data.item.length){out.innerHTML=data.nama?'<p>Tidak ada data Rekom Prioritas. Unggah ulang file Rapor.</p>':'';return;}
  const plan=Object.entries(data.plan);
- out.innerHTML='<p><b>'+h(data.nama)+'</b><br>Kurang: '+data.item.length+' indikator</p>'+
- data.item.map((i,a)=>'<div class="k'+(i.lv==='Kurang'?' r':'')+'"><b>'+h(i.c+' '+i.nama)+'</b><br>'+h(i.lv)+' · Skor '+h(i.skor)+' · '+h(i.ubah)+
+ out.innerHTML='<p><b>'+h(data.nama)+'</b><br>Rekom Prioritas: '+data.item.length+' indikator</p>'+
+ data.item.map((i,a)=>'<div class="k r"><b>'+h(i.c+' '+i.nama)+'</b><br>'+h(i.lv)+' · Skor '+h(i.skor)+' · '+h(i.ubah)+(i.rinci&&i.rinci.length?'<br><b>'+i.rinci.map(h).join(' · ')+'</b>':'')+
   '<details data-a="'+a+'"><summary>Solusi dan rekomendasi kegiatan</summary>'+(i.akar.length?'<p><b>Akar masalah:</b> '+i.akar.map(h).join('; ')+'</p>':'')+
   (i.induk?'<p><i>Memakai rekomendasi indikator induknya di file Rapor.</i></p>':'')+(i.lokal?'<p><i>Saran tambahan aplikasi (tidak ada di file Rapor).</i></p>':'')+i.solusi.map(s=>'<pre>'+h(s)+'</pre>').join('')+
   i.link.map(u=>String(u).split(/\s+/).filter(x=>/^https:\/\//.test(x)).map(x=>'<div><a target="_blank" rel="noopener" href="'+h(x)+'">Referensi</a></div>').join('')).join('')+
