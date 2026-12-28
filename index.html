@@ -907,6 +907,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         <div style="font-size:8pt; color:#bdc3c7; margin-bottom:6px;">
             Kolom: Nama | Rekening | Bruto | PPN | PPH | Hapus. Data tersimpan otomatis per periode aktif.
         </div>
+        <input type="search" id="cari_belanja" placeholder="🔍 Cari nama belanja, rekening, atau jumlah..." aria-label="Cari rincian belanja" oninput="saringBelanja()" style="width:100%;box-sizing:border-box;margin-bottom:6px;">
+        <div id="info_cari_belanja" style="font-size:8pt;color:#bdc3c7;margin-bottom:6px;"></div>
         <div class="belanja-toolbar">
             <button type="button" class="btn btn-green btn-small" onclick="ceklisSemuaBelanja()">☑ Ceklis Semua</button>
             <button type="button" class="btn btn-small" style="background:#7f8c8d;color:white;" onclick="hapusSemuaCeklisBelanja()">☐ Hapus Semua Ceklis</button>
@@ -2764,10 +2766,29 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         return div;
     }
 
+    // Saring tampilan saja; data, ceklis, dan total tidak berubah
+    function saringBelanja() {
+        const q = document.getElementById('cari_belanja').value.trim().toLowerCase();
+        const rows = document.getElementById('belanja-inputs').children;
+        let cocok = 0;
+        belanjaItems.forEach((item, i) => {
+            const row = rows[i];
+            if (!row) return;
+            const sel = row.querySelector('select');
+            const rek = sel && sel.value && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text : '';
+            const teks = [item.nama, rek, item.jumlah, (item.jumlah || 0).toLocaleString('id-ID')].join(' ').toLowerCase();
+            const ada = !q || teks.includes(q);
+            if (ada) row.style.removeProperty('display'); else row.style.setProperty('display', 'none', 'important'); // CSS baris memakai grid!important
+            if (ada) cocok++;
+        });
+        document.getElementById('info_cari_belanja').textContent = q ? cocok + ' dari ' + belanjaItems.length + ' item ditemukan' : '';
+    }
+
     function renderEditorRows() {
         const container = document.getElementById('belanja-inputs');
         container.innerHTML = '';
         belanjaItems.forEach(item => { container.appendChild(createBelanjaRowElement(item)); });
+        saringBelanja();
         updateTotals();
     }
 
@@ -2881,6 +2902,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         updateSurat();
     }
     function addManualRow() {
+        document.getElementById('cari_belanja').value = '';
         belanjaItems.push({ id: nextId++, nama: 'Item Baru', jumlah: 0, ppn: 0, pph: 0, rekId: "", checked: true, ket: '' });
         isDirty = true;
         saveBelanjaLocal();
