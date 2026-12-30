@@ -751,6 +751,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       <button id="btn-login" onclick="loginSekolah()">Masuk</button>
       <button type="button" style="margin-top:8px;background:#2980b9" onclick="showAuthPanel('register')">Registrasi Sekolah</button>
       <button type="button" style="margin-top:8px;background:#7f8c8d" onclick="showAuthPanel('reset')">Lupa / Ganti Password</button>
+      <button type="button" style="margin-top:8px;background:#34495e" onclick="showAuthPanel('admin')">Login Admin</button>
     </div>
     <div id="auth-register" style="display:none;text-align:left;">
       <p style="font-size:10pt;color:#fff3cd;background:rgba(0,0,0,.18);padding:9px;border-radius:8px;line-height:1.45;">Registrasi hanya untuk sekolah yang mendapat izin. <b>Minta kode khusus kepada Admin Pusat</b>, lalu masukkan kode tersebut di bawah.</p>
@@ -768,6 +769,16 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       <input id="reset-npsn" inputmode="numeric" maxlength="8" placeholder="NPSN (8 digit)">
       <input id="reset-email" type="email" placeholder="Email terdaftar" autocomplete="email">
       <button onclick="kirimResetPassword()">Kirim Tautan Reset</button>
+      <button type="button" style="margin-top:8px;background:#7f8c8d" onclick="showAuthPanel('login')">Kembali ke Login</button>
+    </div>
+    <div id="auth-admin" style="display:none;text-align:left;">
+      <p style="font-size:9pt;color:#d6e2ee;">Khusus admin: ganti password akun sekolah. Data sekolah tidak berubah.</p>
+      <input id="adm-email" type="email" placeholder="Email admin" autocomplete="off">
+      <input id="adm-pass" type="password" placeholder="Password admin" autocomplete="off">
+      <input id="adm-npsn" inputmode="numeric" maxlength="8" placeholder="NPSN sekolah yang direset">
+      <input id="adm-baru" type="password" placeholder="Password baru sekolah (minimal 6)" autocomplete="new-password">
+      <input id="adm-baru2" type="password" placeholder="Ulangi password baru" autocomplete="new-password">
+      <button id="btn-adm" onclick="resetOlehAdmin()">Reset Password Sekolah</button>
       <button type="button" style="margin-top:8px;background:#7f8c8d" onclick="showAuthPanel('login')">Kembali ke Login</button>
     </div>
     <div id="login-error" class="login-error" style="display:block;color:#ffd6d6;white-space:normal;"></div>
@@ -2049,7 +2060,7 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
       if(st) st.textContent=isError ? '' : msg;
     }
     function showAuthPanel(panel) {
-      ['login','register','reset'].forEach(x=>{
+      ['login','register','reset','admin'].forEach(x=>{
         const el=document.getElementById('auth-'+x);
         if(el) el.style.display=x===panel?'block':'none';
       });
@@ -2184,6 +2195,35 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         initApp();
         authMessage('');
       } catch(e) { authMessage(authErrorText(e),true); }
+    }
+
+    // Tempel URL Web App Google Apps Script di sini (berakhiran /exec)
+    const URL_RESET_ADMIN = '';
+
+    async function resetOlehAdmin() {
+      const nilai = id => document.getElementById(id).value;
+      const tombol = document.getElementById('btn-adm');
+      let auth;
+      try {
+        if(!URL_RESET_ADMIN) throw new Error('Server reset belum dipasang. Isi URL_RESET_ADMIN terlebih dahulu.');
+        const npsn=cleanNpsn(nilai('adm-npsn')), baru=nilai('adm-baru');
+        if(!/^\d{8}$/.test(npsn)) throw new Error('Masukkan NPSN 8 angka.');
+        if(baru.length<6) throw new Error('Password baru minimal 6 karakter.');
+        if(baru!==nilai('adm-baru2')) throw new Error('Konfirmasi password tidak sama.');
+        tombol.disabled=true;
+        authMessage('Memeriksa admin dan mereset password...');
+        // Sesi terpisah agar tidak mengganggu akun sekolah
+        const app=firebase.apps.find(a=>a.name==='admin') || firebase.initializeApp(firebaseConfig,'admin');
+        auth=app.auth();
+        await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+        const cred=await auth.signInWithEmailAndPassword(nilai('adm-email').trim(), nilai('adm-pass'));
+        const res=await fetch(URL_RESET_ADMIN,{method:'POST',body:JSON.stringify({token:await cred.user.getIdToken(),npsn,password:baru})});
+        const hasil=await res.json();
+        if(!hasil.ok) throw new Error(hasil.pesan || 'Reset gagal.');
+        ['adm-pass','adm-baru','adm-baru2'].forEach(i=>document.getElementById(i).value='');
+        authMessage('Password '+hasil.sekolah+' ('+npsn+') sudah diganti. Password lama tidak berlaku.');
+      } catch(e) { authMessage(authErrorText(e),true); }
+      finally { tombol.disabled=false; if(auth) auth.signOut(); }
     }
 
     async function kirimResetPassword() {
