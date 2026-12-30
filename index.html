@@ -717,6 +717,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
 .belanja-row .bln input[type=number]{width:100%!important;box-sizing:border-box;font-size:11px!important;text-align:center}
 .belanja-row .bln:not(:has(input[type=checkbox]:checked)) input[type=number]{display:none}
 .belanja-row .bln.aktif label{font-weight:800;color:#0b6b48}
+.belanja-row .vol-line[hidden]{display:none!important}
+.belanja-row .btn-ubah{grid-column:1/-1;width:auto!important;justify-self:start!important;padding:4px 14px;font-size:11px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -2794,23 +2796,23 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         updateVolBulan(id, bulan, '');
         totalSetahun(id);
     }
-    // Sisa = anggaran kegiatan ini di bulan-bulan SETELAH bulan aktif
-    function teksSisa(item) {
-        const data = bacaPeriode(), tahun = document.getElementById('in_tahun').value, aktif = document.getElementById('in_bulan').value;
-        let vol = 0, rp = 0;
-        NAMA_BULAN.slice(NAMA_BULAN.indexOf(aktif) + 1).forEach(b => {
-            const it = ((data[b + ' ' + tahun] || {}).items || []).find(x => samaNama(x, item));
-            if (it) { vol += volAngka(it); rp += Number(it.jumlah) || 0; }
-        });
-        return 'Sisa setelah ' + aktif + ': volume ' + fmtNumber(vol) + (item.satuan ? ' ' + item.satuan : '') + ' = Rp ' + fmtNumber(rp);
+    // Harga awal = nilai bruto pertama item ini, dipakai untuk menghitung kurang/lebih
+    const ubahTerbuka = new Set();
+    function catatAwal(it) { if (!it.awal && it.jumlah) it.awal = it.jumlah; }
+    function teksSelisih(it) {
+        const awal = it.awal || 0, kini = Number(it.jumlah) || 0, beda = kini - awal;
+        const hasil = !beda ? 'Sama' : (beda > 0 ? 'Lebih Rp ' : 'Kurang Rp ') + fmtNumber(Math.abs(beda));
+        return 'Harga awal Rp ' + fmtNumber(awal) + ' | Transaksi Rp ' + fmtNumber(kini) + ' | ' + hasil;
     }
     function totalSetahun(id) {
         const item = belanjaItems.find(i => i.id === id), row = document.querySelector('.belanja-row[data-id="' + id + '"]');
-        if (item && row) row.querySelector('.vol-total').textContent = teksSisa(item);
+        if (item && row) row.querySelector('.vol-total').textContent = teksSelisih(item);
     }
-    function infoHarga(it) {
-        if (!it.harga) return 'Isi harga satuan, lalu volume di bulan yang dipilih';
-        return volAngka(it) ? 'Bulan ini: ' + volSat(it) + ' = Rp ' + fmtNumber(it.jumlah) : 'Bulan ini belum ada volume';
+    function bukaUbah(tombol, id) {
+        const panel = tombol.nextElementSibling;
+        panel.hidden = !panel.hidden;
+        if (panel.hidden) ubahTerbuka.delete(id); else ubahTerbuka.add(id);
+        tombol.textContent = panel.hidden ? 'Ubah' : 'Tutup';
     }
     // Terapkan volume ke satu item: bruto = volume x harga satuan
     function setVolItem(it, vol) {
@@ -2836,10 +2838,9 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         localStorage.setItem('si_belanja_periode', JSON.stringify(data));
     }
     function simpanBarisAktif(item) {
-        isDirty = true; saveBelanjaLocal(); updateTotals(); updateSurat();
+        catatAwal(item); isDirty = true; saveBelanjaLocal(); updateTotals(); updateSurat();
         const row = document.querySelector('.belanja-row[data-id="' + item.id + '"]');
         if (!row) return;
-        row.querySelector('.vol-info').textContent = infoHarga(item);
         row.querySelector('input[type=checkbox]').checked = !!item.checked;
         row.querySelector('input[title="Jumlah Bruto"]').value = item.jumlah;
         totalSetahun(item.id);
@@ -2884,6 +2885,8 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
         const div = document.createElement('div');
         div.className = 'belanja-row';
         div.dataset.id = item.id;
+        catatAwal(item);
+        const buka = ubahTerbuka.has(item.id);
         const ppn = item.ppn || 0;
         const pph = item.pph || 0;
         div.innerHTML = `
@@ -2896,13 +2899,12 @@ body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
             <input type="number" class="pajak-input" value="${ppn}" onchange="updateRowPpn(${item.id}, this.value)" placeholder="PPN" title="PPN">
             <input type="number" class="pajak-input" value="${pph}" onchange="updateRowPph(${item.id}, this.value)" placeholder="PPH" title="PPH">
             <button onclick="removeRow(${item.id})" style="background:#e74c3c; color:white; border:none; height:25px; border-radius:3px; cursor:pointer; font-size:11px;">X</button>
-            <div class="vol-line">
-                <label>Satuan <input type="text" list="daftar_satuan" value="${esc(item.satuan || '')}" onchange="updateSatuanHarga(${item.id}, 'satuan', this.value)"></label>
+            <button type="button" class="btn-ubah" onclick="bukaUbah(this, ${item.id})">${buka ? 'Tutup' : 'Ubah'}</button>
+            <div class="vol-line" ${buka ? '' : 'hidden'}>
                 <label>Harga satuan <input type="number" min="0" step="any" value="${item.harga || ''}" onchange="updateSatuanHarga(${item.id}, 'harga', this.value)"></label>
-                <span class="vol-info">${infoHarga(item)}</span>
-                <strong class="vol-judul">Bulan pelaksanaan</strong>
+                <strong class="vol-judul">Volume per bulan</strong>
                 <div class="vol-bulan">${isiBulan(item)}</div>
-                <span class="vol-total">${esc(teksSisa(item))}</span>
+                <strong class="vol-total">${teksSelisih(item)}</strong>
             </div>
         `;
         return div;
@@ -4261,7 +4263,7 @@ function isiDokumenHonor(){
       if(!h.some(Boolean))return;
       const periode=t.src?t.src.periode:t.data.form.in_bulan+' '+t.data.form.in_tahun;
       const refs=t.src?t.src.items:[{nama:t.uraian,jumlah:t.jumlah}];
-      const baruSrc={periode,items:refs.map((r,n)=>h[n]?{uid:h[n].uid,nama:h[n].nama,jumlah:+h[n].jumlah,vol:h[n].vol||'',harga:h[n].harga||0,satuan:h[n].satuan||'',ppn:h[n].ppn||0,pph:h[n].pph||0,rekId:h[n].rekId,ket:h[n].ket||h[n].nama}:r)};
+      const baruSrc={periode,items:refs.map((r,n)=>h[n]?{uid:h[n].uid,nama:h[n].nama,jumlah:+h[n].jumlah,vol:h[n].vol||'',harga:h[n].harga||0,satuan:h[n].satuan||'',awal:h[n].awal,ppn:h[n].ppn||0,pph:h[n].pph||0,rekId:h[n].rekId,ket:h[n].ket||h[n].nama}:r)};
       if(JSON.stringify(baruSrc)===JSON.stringify(t.src))return;
       const pertama=!t.src;t.src=baruSrc;
       if(!pertama){
@@ -4349,7 +4351,7 @@ function isiDokumenHonor(){
     const [bln,thn]=periode.split(' ');
     Object.assign(form,{in_bulan:bln,in_tahun:thn,in_tgl:tglIndo(tgl),in_tgl_terima:tglIndo(tgl),
       in_hari:new Date(tgl+'T12:00').toLocaleDateString('id-ID',{weekday:'long'}),in_catatan:uraian,in_nama_pekerjaan:uraian,in_no_invoice:bukti});
-    const i=uid(),refs=items.map(x=>({uid:x.uid,nama:x.nama,jumlah:+x.jumlah||0,vol:x.vol||'',harga:x.harga||0,satuan:x.satuan||'',ppn:x.ppn||0,pph:x.pph||0,rekId:x.rekId,ket:x.ket||x.nama}));
+    const i=uid(),refs=items.map(x=>({uid:x.uid,nama:x.nama,jumlah:+x.jumlah||0,vol:x.vol||'',harga:x.harga||0,satuan:x.satuan||'',awal:x.awal,ppn:x.ppn||0,pph:x.pph||0,rekId:x.rekId,ket:x.ket||x.nama}));
     return put(key(i),{id:i,tgl,bukti,uraian,jenis,jumlah:refs.reduce((a,r)=>a+r.jumlah,0),src:{periode,items:refs},
       data:{form,pbj:pbjJenis(jenis),pb1:jenis==='makan',items:refs.map((r,n)=>Object.assign({},r,{id:n+1,checked:true})),nextId:refs.length+1,peserta:base.peserta,foto:{}}});
   }
